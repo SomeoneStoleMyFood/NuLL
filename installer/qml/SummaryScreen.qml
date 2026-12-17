@@ -11,6 +11,8 @@ Item {
     property string materialFont: ""
     property string robotoMonoFont: ""
     property color bgColor: "#1d1b20"
+    property color surfaceColor: "#322f35"
+    property color cardColor: "#2b2830"
     property color textPrimary: "#ffffff"
     property color accentColor: "#d0bcff"
     property color accentStrong: "#6750a4"
@@ -18,6 +20,7 @@ Item {
     property color btnHover: "#5a536c"
     property color btnPress: "#3c3749"
     property color btnText: "#ffffff"
+    property bool isLightTheme: false
     property var configData: ({})
     property var installPlan: ({ packages: [], services: [], packageCount: 0 })
 
@@ -103,13 +106,15 @@ Item {
             maxVisibleHeight: Math.max(240 * root.uiScale, parent.height - 210 * root.uiScale)
             uiScale: root.uiScale
             monoFont: root.robotoMonoFont
+            isLightTheme: root.isLightTheme
             accentColor: root.accentColor
             accentStrong: root.accentStrong
+            cardColor: root.cardColor
             bgMaskColor: root.bgColor
             modelDataList: [
                 { title: "Region & Locale", subtitle: (root.configData.timezone || "Asia/Qyzylorda") + " • " + (root.configData.locale || "en_US.UTF-8"), rightText: "Time" },
                 { title: "Target Storage", subtitle: (root.configData.targetDisk || "/dev/nvme0n1") + " (" + (root.configData.filesystem || "btrfs") + ", Swap " + (root.configData.swapSizeGb || 8) + " GB)", rightText: "GPT" },
-                { title: "User & Hostname", subtitle: (root.configData.username || "user") + "@" + (root.configData.hostname || "null-pc"), rightText: "Sudo" },
+                { title: "User & Hostname", subtitle: (root.configData.username || "root") + (root.configData.extraUsers && root.configData.extraUsers.length ? " + " + root.configData.extraUsers.length + " user(s)" : "") + " @ " + (root.configData.hostname || "null-pc"), rightText: "Users" },
                 { title: "Kernel & Bootloader", subtitle: (root.configData.kernel || "linux") + " • " + (root.configData.bootloader || "systemd-boot"), rightText: "Boot" },
                 { title: "Desktop & Packages", subtitle: (root.configData.desktop || "Pure TTY") + " • AUR: " + (root.configData.aurHelper || "paru") + " • " + (root.installPlan.packageCount || 0) + " base pkgs", rightText: "Clean" }
             ]
@@ -126,9 +131,9 @@ Item {
                 iconFontFamily: root.materialFont
                 text: "Back"
                 iconGlyph: "\ue5c4"
-                baseColor: "#322f35"
-                hoverColor: "#3e3a42"
-                pressColor: "#262329"
+                baseColor: root.surfaceColor
+                hoverColor: Qt.lighter(root.surfaceColor, 1.18)
+                pressColor: Qt.darker(root.surfaceColor, 1.15)
                 onClicked: {
                     root.exitScreen(function() { root.backRequested() })
                 }

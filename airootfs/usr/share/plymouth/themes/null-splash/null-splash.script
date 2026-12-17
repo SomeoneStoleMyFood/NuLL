@@ -7,8 +7,8 @@ sx = w / 1280.0;
 sy = h / 720.0;
 if (sx < sy) ui_scale = sx;
 else ui_scale = sy;
-if (ui_scale < 0.5) ui_scale = 0.5;
-if (ui_scale > 2.6) ui_scale = 2.6;
+if (ui_scale < 0.65) ui_scale = 0.65;
+if (ui_scale > 1.15) ui_scale = 1.15;
 
 raw_logo = Image("logo.png");
 logo_w = Math.Int(200 * ui_scale);
@@ -16,48 +16,5 @@ logo_h = Math.Int(182 * ui_scale);
 logo.image = raw_logo.Scale(logo_w, logo_h);
 logo.sprite = Sprite(logo.image);
 logo.sprite.SetX(w / 2 - logo_w / 2);
-logo.sprite.SetY(h / 2 - logo_h / 2 - Math.Int(24 * ui_scale));
+logo.sprite.SetY(h / 2 - logo_h / 2);
 logo.sprite.SetOpacity(1);
-
-raw_bg = Image("bar_bg.png");
-track_w = Math.Int(320 * ui_scale);
-track_h = Math.Int(8 * ui_scale);
-if (track_h < 4) track_h = 4;
-bar_bg.image = raw_bg.Scale(track_w, track_h);
-bar_bg.sprite = Sprite(bar_bg.image);
-track_x = w / 2 - track_w / 2;
-track_y = h / 2 + logo_h / 2 + Math.Int(36 * ui_scale);
-bar_bg.sprite.SetX(track_x);
-bar_bg.sprite.SetY(track_y);
-
-raw_pill = Image("bar_pill.png");
-pill_w = Math.Int(96 * ui_scale);
-bar_pill.full = raw_pill.Scale(pill_w, track_h);
-bar_pill.sprite = Sprite();
-bar_pill.sprite.SetY(track_y);
-
-phase = 0.0;
-
-fun refresh_cb() {
-    phase += 0.022;
-    if (phase >= 1.0) phase = 0.0;
-
-    px = -pill_w + (track_w + pill_w) * phase;
-    if (px < 0) vis_l = 0;
-    else vis_l = px;
-    if ((px + pill_w) > track_w) vis_r = track_w;
-    else vis_r = px + pill_w;
-    vis_w = Math.Int(vis_r - vis_l);
-
-    if (vis_w > 1) {
-        crop_x = Math.Int(vis_l - px);
-        cropped = bar_pill.full.Crop(crop_x, 0, vis_w, track_h);
-        bar_pill.sprite.SetImage(cropped);
-        bar_pill.sprite.SetX(track_x + Math.Int(vis_l));
-        bar_pill.sprite.SetOpacity(1);
-    } else {
-        bar_pill.sprite.SetOpacity(0);
-    }
-}
-
-Plymouth.SetRefreshFunction(refresh_cb);

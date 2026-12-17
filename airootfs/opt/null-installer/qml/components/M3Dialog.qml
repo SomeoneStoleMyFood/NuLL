@@ -13,6 +13,10 @@ Item {
     property string confirmText: "OK"
     property real uiScale: 1.0
     property color accentColor: "#d0bcff"
+    property color cardColor: "#2b2830"
+    property color borderColor: "#49454f"
+    property color textColor: "#ffffff"
+    property color subtleColor: "#cac4d0"
 
     signal cancelled()
     signal confirmed()
@@ -44,9 +48,9 @@ Item {
         width: Math.min(parent.width * 0.85, 420 * root.uiScale)
         height: col.height + 48 * root.uiScale
         radius: 28 * root.uiScale
-        color: "#2b2830"
+        color: root.cardColor
         border.width: 1
-        border.color: "#49454f"
+        border.color: root.borderColor
         scale: 0.92
 
         Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
@@ -62,7 +66,7 @@ Item {
             Text {
                 width: parent.width
                 text: root.title
-                color: "#ffffff"
+                color: root.textColor
                 font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                 font.pixelSize: Math.round(22 * root.uiScale)
                 font.weight: Font.Medium
@@ -72,7 +76,7 @@ Item {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 text: root.message
-                color: "#cac4d0"
+                color: root.subtleColor
                 font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                 font.pixelSize: Math.round(14 * root.uiScale)
                 lineHeight: 1.35

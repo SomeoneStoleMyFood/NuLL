@@ -110,8 +110,10 @@ Item {
                     anchors.left: parent.left
                     width: root.cornerR
                     height: root.cornerR
+                    property color maskColor: root.bgMaskColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = root.bgMaskColor
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width, 0)
                         ctx.arc(width, height, width, -Math.PI / 2, Math.PI, true); ctx.closePath(); ctx.fill()
                     }
@@ -123,8 +125,10 @@ Item {
                     anchors.right: parent.right
                     width: root.cornerR
                     height: root.cornerR
+                    property color maskColor: root.bgMaskColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = root.bgMaskColor
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(width, 0); ctx.lineTo(0, 0)
                         ctx.arc(0, height, width, -Math.PI / 2, 0, false); ctx.closePath(); ctx.fill()
                     }
@@ -136,8 +140,10 @@ Item {
                     anchors.left: parent.left
                     width: root.cornerR
                     height: root.cornerR
+                    property color maskColor: root.bgMaskColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = root.bgMaskColor
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(0, height); ctx.lineTo(width, height)
                         ctx.arc(width, 0, width, Math.PI / 2, Math.PI, false); ctx.closePath(); ctx.fill()
                     }
@@ -149,8 +155,10 @@ Item {
                     anchors.right: parent.right
                     width: root.cornerR
                     height: root.cornerR
+                    property color maskColor: root.bgMaskColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = root.bgMaskColor
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(width, height); ctx.lineTo(0, height)
                         ctx.arc(0, 0, width, Math.PI / 2, 0, true); ctx.closePath(); ctx.fill()
                     }

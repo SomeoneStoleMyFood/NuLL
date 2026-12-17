@@ -22,6 +22,11 @@ Item {
     property color accentStrong: "#6750a4"
     property color accentContainer: "#e8def8"
     property color accentOnContainer: "#1d1b20"
+    property color btnBase: "#4a4459"
+    property color btnHover: "#5a536c"
+    property color btnPress: "#3c3749"
+    property color cardColor: "#2b2830"
+    property bool isLightTheme: false
 
     signal backRequested()
     signal summaryRequested(var config)
@@ -56,11 +61,15 @@ Item {
 
     property string aurHelper: "paru"
     property string selectedDesktop: "Pure TTY"
+    property string selectedDm: "Auto"
     property bool enableMultilib: true
     property bool compileFromSource: false
     property bool stackDev: false
     property bool stackGaming: false
+    property bool installMatugen: false
+    property bool installQuickshell: false
     property string extraPackages: ""
+    readonly property bool isWmSelected: selectedDesktop === "Hyprland" || selectedDesktop === "Niri" || selectedDesktop === "Sway"
 
     property var allTimezones: []
     property var filteredTimezones: []
@@ -97,6 +106,15 @@ Item {
         { title: "KDE Plasma", subtitle: "Modern full-featured desktop", rightText: "DE" },
         { title: "GNOME", subtitle: "Clean, distraction-free desktop", rightText: "DE" },
         { title: "XFCE", subtitle: "Lightweight classic X11 desktop", rightText: "DE" }
+    ]
+
+    readonly property var dmOptions: [
+        { title: "Auto", subtitle: "Default for chosen DE (or TTY for WMs)", rightText: "Auto" },
+        { title: "sddm", subtitle: "Modern Qt/QML display manager", rightText: "Wayland/X11" },
+        { title: "gdm", subtitle: "GNOME display manager", rightText: "Wayland/X11" },
+        { title: "lightdm", subtitle: "Lightweight GTK greeter", rightText: "X11" },
+        { title: "ly", subtitle: "Minimal console TUI display manager", rightText: "TUI" },
+        { title: "None", subtitle: "No display manager (login via TTY)", rightText: "Clean" }
     ]
 
     readonly property var bootloaderOptions: [
@@ -312,7 +330,7 @@ Item {
                         id: catItem
                         width: sidebarPanel.width
                         height: 50 * root.uiScale
-                        color: root.currentCategory === index ? root.accentStrong : "transparent"
+                        color: root.currentCategory === index ? (root.isLightTheme ? root.accentContainer : root.accentStrong) : "transparent"
 
                         Behavior on color { ColorAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
@@ -326,8 +344,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: index < root.currentCategory ? "\ue876" : modelData.icon
                                 color: root.currentCategory === index
-                                       ? "#ffffff"
-                                       : (index < root.currentCategory ? root.accentColor : "#8b8594")
+                                       ? (root.isLightTheme ? "#1d1b20" : "#ffffff")
+                                       : (index < root.currentCategory ? root.accentColor : (root.isLightTheme ? "#625b71" : "#8b8594"))
                                 font.family: root.materialFont
                                 font.pixelSize: Math.round(20 * root.uiScale)
                                 Behavior on color { ColorAnimation { duration: 220 } }
@@ -337,8 +355,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.name
                                 color: root.currentCategory === index
-                                       ? "#ffffff"
-                                       : (index < root.currentCategory ? "#e6e1e5" : "#8b8594")
+                                       ? (root.isLightTheme ? "#1d1b20" : "#ffffff")
+                                       : (index < root.currentCategory ? root.textPrimary : (root.isLightTheme ? "#625b71" : "#8b8594"))
                                 font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                                 font.pixelSize: Math.round(14 * root.uiScale)
                                 font.weight: root.currentCategory === index ? Font.Medium : Font.Normal
@@ -453,6 +471,11 @@ Item {
                     spacing: 16 * root.uiScale
 
                     M3TextField {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        borderColor: root.surfaceColor
+                        accentStrong: root.accentStrong
+                    surfaceColor: root.surfaceColor
                         width: parent.width
                         uiScale: root.uiScale
                         iconFontFamily: root.materialFont
@@ -467,6 +490,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -492,6 +521,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -506,6 +541,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.ntpEnabled
@@ -547,7 +583,7 @@ Item {
                             width: 112 * root.uiScale
                             height: 36 * root.uiScale
                             radius: 18 * root.uiScale
-                            color: scanArea.pressed ? "#3c3749" : (scanArea.containsMouse ? "#5a536c" : "#4a4459")
+                            color: scanArea.pressed ? root.btnPress : (scanArea.containsMouse ? root.btnHover : root.btnBase)
                             scale: scanArea.pressed ? 0.95 : 1.0
                             Behavior on color { ColorAnimation { duration: 160 } }
                             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
@@ -573,6 +609,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -601,7 +643,7 @@ Item {
                         width: parent.width
                         height: netInfoCol.height + 36 * root.uiScale
                         radius: 22 * root.uiScale
-                        color: "#2b2830"
+                        color: root.cardColor
 
                         Column {
                             id: netInfoCol
@@ -631,6 +673,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.useFastMirrors
@@ -663,6 +706,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -682,6 +731,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -701,6 +756,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.wipeDisk
@@ -726,6 +782,8 @@ Item {
                                 font.pixelSize: Math.round(15 * root.uiScale)
                             }
                             M3Slider {
+                            accentColor: root.accentColor
+                            accentStrong: root.accentStrong
                                 uiScale: root.uiScale
                                 minimumValue: 0
                                 maximumValue: 32
@@ -735,6 +793,9 @@ Item {
                             }
                         }
                         M3NumberPicker {
+                            accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        borderColor: root.surfaceColor
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             fontFamily: root.robotoMonoFont
@@ -759,6 +820,11 @@ Item {
 
                     M3TextField {
                         id: hostField
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        borderColor: root.surfaceColor
+                        accentStrong: root.accentStrong
+                    surfaceColor: root.surfaceColor
                         width: parent.width - 68 * root.uiScale
                         uiScale: root.uiScale
                         iconFontFamily: root.materialFont
@@ -774,7 +840,7 @@ Item {
                         width: 56 * root.uiScale
                         height: 56 * root.uiScale
                         radius: diceArea.pressed ? (height / 2) : (diceArea.containsMouse ? 14 * root.uiScale : 18 * root.uiScale)
-                        color: diceArea.pressed ? "#3c3749" : (diceArea.containsMouse ? "#5a536c" : "#4a4459")
+                        color: diceArea.pressed ? root.btnPress : (diceArea.containsMouse ? root.btnHover : root.btnBase)
                         scale: diceArea.pressed ? 0.92 : 1.0
 
                         Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -807,19 +873,28 @@ Item {
                                     pick = pool[(pool.indexOf(pick) + 1) % pool.length]
                                 }
                                 root.hostname = pick
+                                hostField.text = pick
                             }
                         }
                     }
                 }
 
                 Text {
-                    text: "User Accounts (click primary user to set password)"
-                    color: "#cac4d0"
+                    id: userReqHint
+                    property bool showError: false
+                    text: showError
+                          ? "Required: set root password AND create at least one regular user!"
+                          : "User Accounts (set root password + add at least one regular user)"
+                    color: showError ? "#f2b8b5" : "#cac4d0"
                     font.family: root.robotoMonoFont
                     font.pixelSize: Math.round(14 * root.uiScale)
                 }
 
                 M3GroupedList {
+                    accentColor: root.accentColor
+                    accentStrong: root.accentStrong
+                    cardColor: root.cardColor
+                    accentContainer: root.accentContainer
                     width: parent.width
                     uiScale: root.uiScale
                     monoFont: root.robotoMonoFont
@@ -855,6 +930,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -879,6 +960,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -893,9 +980,9 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
-                            activeTrack: root.accentStrong
                             checked: root.installBootSplash
                             onToggled: function(val) { root.installBootSplash = val }
                         }
@@ -926,21 +1013,61 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
-                        maxVisibleHeight: Math.max(220 * root.uiScale, pagesContainer.height - 40 * root.uiScale)
+                        maxVisibleHeight: Math.max(180 * root.uiScale, pagesContainer.height * 0.46)
                         modelDataList: root.desktopOptions
                         selectedValue: root.selectedDesktop
                         onItemPicked: function(idx, item) {
                             root.selectedDesktop = item.title
                         }
                     }
+
+                    Text {
+                        text: "Display Manager"
+                        color: "#cac4d0"
+                        font.family: root.robotoMonoFont
+                        font.pixelSize: Math.round(15 * root.uiScale)
+                    }
+
+                    M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
+                        width: parent.width
+                        uiScale: root.uiScale
+                        monoFont: root.robotoMonoFont
+                        maxVisibleHeight: Math.max(140 * root.uiScale, pagesContainer.height * 0.36)
+                        modelDataList: root.dmOptions
+                        selectedValue: root.selectedDm
+                        onItemPicked: function(idx, item) {
+                            root.selectedDm = item.title
+                        }
+                    }
                 }
 
-                Column {
+                Flickable {
                     width: (parent.width - parent.spacing) * 0.52
-                    spacing: 14 * root.uiScale
+                    height: parent.height
+                    contentWidth: width
+                    contentHeight: rightPkgCol.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Column {
+                        id: rightPkgCol
+                        width: parent.width
+                        spacing: 14 * root.uiScale
 
                     Text {
                         text: "AUR Helper"
@@ -950,6 +1077,12 @@ Item {
                     }
 
                     M3GroupedList {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        accentStrong: root.accentStrong
+                        accentContainer: root.accentContainer
+                        isLightTheme: root.isLightTheme
+                        bgMaskColor: root.bgColor
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
@@ -964,6 +1097,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.enableMultilib
@@ -980,6 +1114,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.compileFromSource
@@ -996,6 +1131,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.stackDev
@@ -1012,6 +1148,7 @@ Item {
                     Row {
                         spacing: 14 * root.uiScale
                         M3Switch {
+                            activeTrack: root.accentStrong
                             anchors.verticalCenter: parent.verticalCenter
                             uiScale: root.uiScale
                             checked: root.stackGaming
@@ -1025,7 +1162,52 @@ Item {
                         }
                     }
 
+                    Column {
+                        width: parent.width
+                        spacing: 12 * root.uiScale
+                        visible: root.isWmSelected
+
+                        Row {
+                            spacing: 14 * root.uiScale
+                            M3Switch {
+                                anchors.verticalCenter: parent.verticalCenter
+                                uiScale: root.uiScale
+                                activeTrack: root.accentStrong
+                                checked: root.installMatugen
+                                onToggled: function(val) { root.installMatugen = val }
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "matugen (Material You color generator)"
+                                color: "#e6e1e5"
+                                font.pixelSize: Math.round(15 * root.uiScale)
+                            }
+                        }
+
+                        Row {
+                            spacing: 14 * root.uiScale
+                            M3Switch {
+                                anchors.verticalCenter: parent.verticalCenter
+                                uiScale: root.uiScale
+                                activeTrack: root.accentStrong
+                                checked: root.installQuickshell
+                                onToggled: function(val) { root.installQuickshell = val }
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "quickshell (qs — QtQuick Wayland shell)"
+                                color: "#e6e1e5"
+                                font.pixelSize: Math.round(15 * root.uiScale)
+                            }
+                        }
+                    }
+
                     M3TextField {
+                        accentColor: root.accentColor
+                        cardColor: root.cardColor
+                        borderColor: root.surfaceColor
+                        accentStrong: root.accentStrong
+                    surfaceColor: root.surfaceColor
                         width: parent.width
                         uiScale: root.uiScale
                         iconFontFamily: root.materialFont
@@ -1035,6 +1217,7 @@ Item {
                         text: root.extraPackages
                         supportingText: "Space-separated pacman / AUR packages"
                         onTextChanged: root.extraPackages = text
+                    }
                     }
                 }
             }
@@ -1060,6 +1243,11 @@ Item {
             }
 
             onNextClicked: {
+                if (root.currentCategory === 3 && (root.sudoPassword.length === 0 || root.extraUsers.length === 0)) {
+                    userReqHint.showError = true
+                    return
+                }
+                userReqHint.showError = false
                 if (root.currentCategory < root.categories.length - 1) {
                     root.switchCategory(root.currentCategory + 1, 1)
                 } else {
@@ -1069,13 +1257,22 @@ Item {
                             locale: root.locale,
                             targetDisk: root.targetDisk,
                             username: root.sudoUsername,
+                            password: root.sudoPassword,
+                            extraUsers: root.extraUsers,
                             hostname: root.hostname,
                             kernel: root.selectedKernel,
                             bootloader: root.bootloader,
                             bootSplash: root.installBootSplash,
                             desktop: root.selectedDesktop,
+                            dm: root.selectedDm,
                             aurHelper: root.aurHelper,
-                            compileFromSource: root.compileFromSource
+                            enableMultilib: root.enableMultilib,
+                            compileFromSource: root.compileFromSource,
+                            stackDev: root.stackDev,
+                            stackGaming: root.stackGaming,
+                            installMatugen: root.installMatugen,
+                            installQuickshell: root.installQuickshell,
+                            extraPackages: root.extraPackages
                         })
                     })
                 }
@@ -1103,6 +1300,9 @@ Item {
             uName = name
             uPass = pass
             uSudo = true
+            modalUserField.text = name
+            modalPassField.text = pass
+            modalPassField.showPassword = false
             opacity = 1
             modalCard.scale = 1.0
         }
@@ -1112,6 +1312,9 @@ Item {
             uName = ""
             uPass = ""
             uSudo = false
+            modalUserField.text = ""
+            modalPassField.text = ""
+            modalPassField.showPassword = false
             opacity = 1
             modalCard.scale = 1.0
         }
@@ -1122,6 +1325,9 @@ Item {
             uName = name
             uPass = pass
             uSudo = isSudo
+            modalUserField.text = name
+            modalPassField.text = pass
+            modalPassField.showPassword = false
             opacity = 1
             modalCard.scale = 1.0
         }
@@ -1129,6 +1335,11 @@ Item {
         function close() {
             opacity = 0
             modalCard.scale = 0.92
+            uName = ""
+            uPass = ""
+            modalUserField.text = ""
+            modalPassField.text = ""
+            modalPassField.showPassword = false
         }
 
         Rectangle {
@@ -1146,9 +1357,9 @@ Item {
             width: Math.min(parent.width * 0.85, 440 * root.uiScale)
             height: modalCol.height + 48 * root.uiScale
             radius: 28 * root.uiScale
-            color: "#2b2830"
+            color: root.cardColor
             border.width: 1
-            border.color: "#49454f"
+            border.color: root.surfaceColor
             scale: 0.92
 
             Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
@@ -1172,6 +1383,12 @@ Item {
                 }
 
                 M3TextField {
+                    id: modalUserField
+                    accentColor: root.accentColor
+                    accentStrong: root.accentStrong
+                    surfaceColor: root.surfaceColor
+                    cardColor: root.cardColor
+                    borderColor: root.surfaceColor
                     visible: userModal.mode !== "primary"
                     width: parent.width
                     uiScale: root.uiScale
@@ -1191,6 +1408,12 @@ Item {
                 }
 
                 M3TextField {
+                    id: modalPassField
+                    accentColor: root.accentColor
+                    accentStrong: root.accentStrong
+                    surfaceColor: root.surfaceColor
+                    cardColor: root.cardColor
+                    borderColor: root.surfaceColor
                     width: parent.width
                     uiScale: root.uiScale
                     iconFontFamily: root.materialFont
@@ -1204,6 +1427,7 @@ Item {
                     visible: userModal.mode !== "primary"
                     spacing: 12 * root.uiScale
                     M3Switch {
+                        activeTrack: root.accentStrong
                         anchors.verticalCenter: parent.verticalCenter
                         uiScale: root.uiScale
                         checked: userModal.uSudo
@@ -1255,7 +1479,7 @@ Item {
 
                     Text {
                         text: "Save"
-                        color: "#d0bcff"
+                        color: root.accentColor
                         font.pixelSize: Math.round(14 * root.uiScale)
                         font.weight: Font.Bold
                         padding: 8 * root.uiScale

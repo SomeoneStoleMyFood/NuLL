@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import "components"
 
 Window {
     id: root
@@ -19,7 +20,7 @@ Window {
         }
     }
 
-    readonly property real uiScale: Math.max(0.5, Math.min(2.6, Math.min(width / 1280, height / 720)))
+    readonly property real uiScale: Math.max(0.65, Math.min(1.15, Math.min(width / 1280, height / 720)))
 
     readonly property color bgBlack: "#000000"
 
@@ -29,7 +30,7 @@ Window {
         { name: "Purple", swatch: "#d0bcff", bg: "#1d1b20", surface: "#322f35", card: "#2b2830", text: "#ffffff", subtle: "#e6e1e5", accent: "#d0bcff", strong: "#6750a4", btnBase: "#4a4459", btnHover: "#5a536c", btnPress: "#3c3749", btnText: "#ffffff", container: "#e8def8", onContainer: "#1d1b20", isLight: false },
         { name: "Orange", swatch: "#ffb787", bg: "#1f1713", surface: "#332620", card: "#2c211b", text: "#ffffff", subtle: "#ebd7cc", accent: "#ffb787", strong: "#d85a10", btnBase: "#4d3527", btnHover: "#614332", btnPress: "#3b271c", btnText: "#ffffff", container: "#ffdbc5", onContainer: "#2b1200", isLight: false },
         { name: "Black",  swatch: "#141216", bg: "#09090b", surface: "#18181c", card: "#141418", text: "#ffffff", subtle: "#b8b5c0", accent: "#ffffff", strong: "#36333d", btnBase: "#222228", btnHover: "#2e2e36", btnPress: "#16161a", btnText: "#ffffff", container: "#2b2830", onContainer: "#ffffff", isLight: false },
-        { name: "White",  swatch: "#ffffff", bg: "#f4f2f7", surface: "#e6e2ec", card: "#ffffff", text: "#1d1b20", subtle: "#49454f", accent: "#6750a4", strong: "#6750a4", btnBase: "#1d1b20", btnHover: "#322f35", btnPress: "#000000", btnText: "#ffffff", container: "#1d1b20", onContainer: "#ffffff", isLight: true }
+        { name: "White",  swatch: "#ffffff", bg: "#f5f3f8", surface: "#eae6f0", card: "#ffffff", text: "#1d1b20", subtle: "#49454f", accent: "#2d2a32", strong: "#1d1b20", btnBase: "#1d1b20", btnHover: "#322f35", btnPress: "#000000", btnText: "#ffffff", container: "#e0dde6", onContainer: "#1d1b20", isLight: true }
     ]
     readonly property var curTheme: accentThemes[accentIndex]
     readonly property color bgTarget: curTheme.bg
@@ -88,9 +89,9 @@ Window {
         welcomeScreen.opacity = 1
         welcomeScreen.scale = 1.0
         welcomeScreen.visible = true
-        setupScreen.visible = false
-        summaryScreen.visible = false
-        installScreen.visible = false
+        if (setupLoader.item) setupLoader.item.visible = false
+        if (summaryLoader.item) summaryLoader.item.visible = false
+        if (installLoader.item) installLoader.item.visible = false
 
         introSequence.restart()
     }
@@ -380,71 +381,173 @@ Window {
             }
         }
 
-        SetupScreen {
-            id: setupScreen
-            uiScale: root.uiScale
-            materialFont: materialIconsFont.name
-            robotoMonoFont: robotoMonoFont.name
-            bgColor: root.bgTarget
-            surfaceColor: root.surfaceColor
-            textPrimary: root.textPrimary
-            textSubtle: root.textSubtle
-            logoSource: root.logoSource
-            accentColor: root.accentColor
-            accentStrong: root.accentStrong
-            accentContainer: root.accentContainer
-            accentOnContainer: root.accentOnContainer
-            onBackRequested: {
-                welcomeScreen.visible = true
-                welcomeScreen.opacity = 1
-                welcomeScreen.scale = 1.0
-            }
-            onSummaryRequested: function(cfg) {
-                summaryScreen.enterScreen(cfg)
-            }
-        }
-
-        SummaryScreen {
-            id: summaryScreen
-            uiScale: root.uiScale
-            materialFont: materialIconsFont.name
-            robotoMonoFont: robotoMonoFont.name
-            bgColor: root.bgTarget
-            textPrimary: root.textPrimary
-            accentColor: root.accentColor
-            accentStrong: root.accentStrong
-            btnBase: root.btnBase
-            btnHover: root.btnHover
-            btnPress: root.btnPress
-            btnText: root.btnText
-            onBackRequested: setupScreen.enterScreen()
-            onStartInstallRequested: function(cfg, plan) {
-                installScreen.enterScreen(cfg, plan)
+        Loader {
+            id: setupLoader
+            anchors.fill: parent
+            active: false
+            source: "SetupScreen.qml"
+            property bool pendingEnter: false
+            onLoaded: {
+                item.uiScale = Qt.binding(function() { return root.uiScale })
+                item.materialFont = Qt.binding(function() { return materialIconsFont.name })
+                item.robotoMonoFont = Qt.binding(function() { return robotoMonoFont.name })
+                item.bgColor = Qt.binding(function() { return root.bgTarget })
+                item.surfaceColor = Qt.binding(function() { return root.surfaceColor })
+                item.textPrimary = Qt.binding(function() { return root.textPrimary })
+                item.textSubtle = Qt.binding(function() { return root.textSubtle })
+                item.logoSource = Qt.binding(function() { return root.logoSource })
+                item.accentColor = Qt.binding(function() { return root.accentColor })
+                item.accentStrong = Qt.binding(function() { return root.accentStrong })
+                item.accentContainer = Qt.binding(function() { return root.accentContainer })
+                item.accentOnContainer = Qt.binding(function() { return root.accentOnContainer })
+                item.btnBase = Qt.binding(function() { return root.btnBase })
+                item.btnHover = Qt.binding(function() { return root.btnHover })
+                item.btnPress = Qt.binding(function() { return root.btnPress })
+                item.cardColor = Qt.binding(function() { return root.cardColor })
+                item.isLightTheme = Qt.binding(function() { return root.curTheme.isLight })
+                item.backRequested.connect(function() {
+                    welcomeScreen.visible = true
+                    welcomeScreen.opacity = 1
+                    welcomeScreen.scale = 1.0
+                })
+                item.summaryRequested.connect(function(cfg) {
+                    summaryLoader.active = true
+                    if (summaryLoader.item) summaryLoader.item.enterScreen(cfg)
+                    else summaryLoader.pendingCfg = cfg
+                })
+                if (setupLoader.pendingEnter) {
+                    setupLoader.pendingEnter = false
+                    item.enterScreen()
+                }
             }
         }
 
-        InstallScreen {
-            id: installScreen
-            uiScale: root.uiScale
-            kioskMode: root.kioskMode
-            materialFont: materialIconsFont.name
-            robotoMonoFont: robotoMonoFont.name
-            bgColor: root.bgTarget
-            surfaceColor: root.surfaceColor
-            cardColor: root.cardColor
-            textPrimary: root.textPrimary
-            textSubtle: root.textSubtle
-            logoSource: root.logoSource
-            accentColor: root.accentColor
-            accentStrong: root.accentStrong
-            accentContainer: root.accentContainer
-            accentOnContainer: root.accentOnContainer
-            isLightTheme: root.curTheme.isLight
-            btnBase: root.btnBase
-            btnHover: root.btnHover
-            btnPress: root.btnPress
-            btnText: root.btnText
+        Loader {
+            id: summaryLoader
+            anchors.fill: parent
+            active: false
+            source: "SummaryScreen.qml"
+            property var pendingCfg: null
+            onLoaded: {
+                item.uiScale = Qt.binding(function() { return root.uiScale })
+                item.materialFont = Qt.binding(function() { return materialIconsFont.name })
+                item.robotoMonoFont = Qt.binding(function() { return robotoMonoFont.name })
+                item.bgColor = Qt.binding(function() { return root.bgTarget })
+                item.surfaceColor = Qt.binding(function() { return root.surfaceColor })
+                item.cardColor = Qt.binding(function() { return root.cardColor })
+                item.textPrimary = Qt.binding(function() { return root.textPrimary })
+                item.accentColor = Qt.binding(function() { return root.accentColor })
+                item.accentStrong = Qt.binding(function() { return root.accentStrong })
+                item.btnBase = Qt.binding(function() { return root.btnBase })
+                item.btnHover = Qt.binding(function() { return root.btnHover })
+                item.btnPress = Qt.binding(function() { return root.btnPress })
+                item.btnText = Qt.binding(function() { return root.btnText })
+                item.isLightTheme = Qt.binding(function() { return root.curTheme.isLight })
+                item.backRequested.connect(function() {
+                    if (setupLoader.item) setupLoader.item.enterScreen()
+                })
+                item.startInstallRequested.connect(function(cfg, plan) {
+                    installLoader.active = true
+                    if (installLoader.item) installLoader.item.enterScreen(cfg, plan)
+                    else {
+                        installLoader.pendingCfg = cfg
+                        installLoader.pendingPlan = plan
+                    }
+                })
+                if (pendingCfg !== null) {
+                    var c = pendingCfg
+                    pendingCfg = null
+                    item.enterScreen(c)
+                }
+            }
         }
+
+        Loader {
+            id: installLoader
+            anchors.fill: parent
+            active: false
+            source: "InstallScreen.qml"
+            property var pendingCfg: null
+            property var pendingPlan: null
+            onLoaded: {
+                item.uiScale = Qt.binding(function() { return root.uiScale })
+                item.kioskMode = Qt.binding(function() { return root.kioskMode })
+                item.materialFont = Qt.binding(function() { return materialIconsFont.name })
+                item.robotoMonoFont = Qt.binding(function() { return robotoMonoFont.name })
+                item.bgColor = Qt.binding(function() { return root.bgTarget })
+                item.surfaceColor = Qt.binding(function() { return root.surfaceColor })
+                item.cardColor = Qt.binding(function() { return root.cardColor })
+                item.textPrimary = Qt.binding(function() { return root.textPrimary })
+                item.textSubtle = Qt.binding(function() { return root.textSubtle })
+                item.logoSource = Qt.binding(function() { return root.logoSource })
+                item.accentColor = Qt.binding(function() { return root.accentColor })
+                item.accentStrong = Qt.binding(function() { return root.accentStrong })
+                item.accentContainer = Qt.binding(function() { return root.accentContainer })
+                item.accentOnContainer = Qt.binding(function() { return root.accentOnContainer })
+                item.btnBase = Qt.binding(function() { return root.btnBase })
+                item.btnHover = Qt.binding(function() { return root.btnHover })
+                item.btnPress = Qt.binding(function() { return root.btnPress })
+                item.cardColor = Qt.binding(function() { return root.cardColor })
+                item.isLightTheme = Qt.binding(function() { return root.curTheme.isLight })
+                item.btnBase = Qt.binding(function() { return root.btnBase })
+                item.btnHover = Qt.binding(function() { return root.btnHover })
+                item.btnPress = Qt.binding(function() { return root.btnPress })
+                item.btnText = Qt.binding(function() { return root.btnText })
+                if (pendingCfg !== null) {
+                    var c = pendingCfg
+                    var p = pendingPlan
+                    pendingCfg = null
+                    pendingPlan = null
+                    item.enterScreen(c, p)
+                }
+            }
+        }
+    }
+
+    M3Dialog {
+        id: isoUpdateDialog
+        property string remoteTag: ""
+        property bool updating: false
+        uiScale: root.uiScale
+        accentColor: root.accentColor
+        cardColor: root.cardColor
+        borderColor: root.surfaceColor
+        textColor: root.textPrimary
+        subtleColor: root.textSubtle
+        title: updating ? "Updating NuLL..." : "ISO Update Available"
+        cancelText: updating ? "" : "Continue"
+        confirmText: updating ? "Downloading..." : "Download & Update"
+        onCancelled: {
+            if (!updating) close()
+        }
+        onConfirmed: {
+            if (updating) return
+            updating = true
+            message = "Downloading NuLL " + remoteTag + " from GitHub..."
+            backend.applyIsoUpdateAsync(remoteTag)
+        }
+    }
+
+    Connections {
+        target: backend
+        function onIsoUpdateAvailable(localVer, remoteTag) {
+            isoUpdateDialog.remoteTag = remoteTag
+            isoUpdateDialog.updating = false
+            isoUpdateDialog.message = "Your Live ISO (v" + localVer + ") is outdated.\nNuLL " + remoteTag + " is available on GitHub.\n\nDownload and apply the update before installing, or continue with this ISO?"
+            isoUpdateDialog.open()
+        }
+        function onIsoUpdateStatus(ok, msg) {
+            if (ok) {
+                backend.restartInstaller()
+            } else {
+                isoUpdateDialog.updating = false
+                isoUpdateDialog.message = "Update failed: " + msg + "\n\nYou can continue with the current ISO."
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        backend.checkIsoUpdateAsync()
     }
 
     SequentialAnimation {
@@ -456,7 +559,9 @@ Window {
         ScriptAction {
             script: {
                 welcomeScreen.visible = false
-                setupScreen.enterScreen()
+                setupLoader.active = true
+                if (setupLoader.item) setupLoader.item.enterScreen()
+                else setupLoader.pendingEnter = true
             }
         }
     }
@@ -487,6 +592,7 @@ Window {
             script: {
                 background.introDone = true
                 background.color = Qt.binding(function() { return root.bgTarget })
+                setupLoader.active = true
             }
         }
 

@@ -12,6 +12,11 @@ Item {
     property string leadingIcon: ""
     property string iconFontFamily: ""
     property real uiScale: 1.0
+    property color accentColor: "#d0bcff"
+    property color accentStrong: "#6750a4"
+    property color surfaceColor: "#322f35"
+    property color cardColor: "#2b2830"
+    property color borderColor: "#49454f"
 
     implicitWidth: 380 * uiScale
     implicitHeight: (supportingText !== "" || maxLength > 0) ? 78 * uiScale : 56 * uiScale
@@ -23,13 +28,19 @@ Item {
         anchors.right: parent.right
         height: 56 * uiScale
         radius: root.pillStyle ? (28 * uiScale) : (12 * uiScale)
-        color: root.pillStyle ? "#322f35" : "#2b2830"
+        color: root.pillStyle ? root.surfaceColor : root.cardColor
         border.width: input.activeFocus ? Math.max(1.5, 2 * root.uiScale) : 1
-        border.color: input.activeFocus ? "#d0bcff" : "#49454f"
+        border.color: input.activeFocus ? root.accentColor : root.borderColor
 
         Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on border.width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.IBeamCursor
+            onClicked: input.forceActiveFocus()
+        }
 
         Row {
             anchors.fill: parent
@@ -41,7 +52,7 @@ Item {
                 visible: root.leadingIcon !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.leadingIcon
-                color: input.activeFocus ? "#d0bcff" : "#cac4d0"
+                color: input.activeFocus ? root.accentColor : "#cac4d0"
                 font.family: root.iconFontFamily
                 font.pixelSize: Math.round(22 * root.uiScale)
                 Behavior on color { ColorAnimation { duration: 160 } }
@@ -60,7 +71,7 @@ Item {
                     anchors.left: parent.left
                     y: (input.activeFocus || input.text.length > 0) ? (7 * root.uiScale) : ((parent.height - height) / 2)
                     text: root.label
-                    color: input.activeFocus ? "#d0bcff" : "#cac4d0"
+                    color: input.activeFocus ? root.accentColor : "#cac4d0"
                     font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                     font.pixelSize: (input.activeFocus || input.text.length > 0) ? Math.round(11 * root.uiScale) : Math.round(15 * root.uiScale)
 
@@ -79,7 +90,7 @@ Item {
                     echoMode: (root.passwordMode && !root.showPassword) ? TextInput.Password : TextInput.Normal
                     maximumLength: root.maxLength > 0 ? root.maxLength : 32767
                     color: "#ffffff"
-                    selectionColor: "#6750a4"
+                    selectionColor: root.accentStrong
                     selectedTextColor: "#ffffff"
                     font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                     font.pixelSize: Math.round(15 * root.uiScale)
@@ -106,7 +117,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     text: root.showPassword ? "\ue8f5" : "\ue8f4"
-                    color: root.showPassword ? "#d0bcff" : "#cac4d0"
+                    color: root.showPassword ? root.accentColor : "#cac4d0"
                     font.family: root.iconFontFamily
                     font.pixelSize: Math.round(20 * root.uiScale)
                     Behavior on color { ColorAnimation { duration: 160 } }

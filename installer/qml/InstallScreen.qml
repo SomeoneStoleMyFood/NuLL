@@ -231,16 +231,21 @@ Item {
             id: middleArea
             anchors.left: parent.left
             anchors.right: parent.right
+            anchors.top: topBrand.bottom
+            anchors.topMargin: 18 * root.uiScale
             anchors.bottom: bottomProgressArea.top
             anchors.bottomMargin: 18 * root.uiScale
-            height: Math.min(260 * root.uiScale, parent.height * 0.42)
+
+            readonly property bool isPortrait: root.width < root.height * 1.15
 
             M3MultiCarousel {
                 id: catCarousel
                 anchors.left: parent.left
-                anchors.top: parent.top
+                anchors.right: middleArea.isPortrait ? parent.right : undefined
+                anchors.top: middleArea.isPortrait ? undefined : parent.top
                 anchors.bottom: parent.bottom
-                width: parent.width * 0.57
+                width: middleArea.isPortrait ? parent.width : parent.width * 0.57
+                height: middleArea.isPortrait ? (parent.height * 0.40) : parent.height
                 uiScale: root.uiScale
                 bgMaskColor: root.bgColor
                 cardBgColor: root.cardColor
@@ -249,10 +254,13 @@ Item {
             }
 
             Item {
+                id: terminalWrap
                 anchors.right: parent.right
+                anchors.left: middleArea.isPortrait ? parent.left : undefined
                 anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: parent.width * 0.41
+                anchors.bottom: middleArea.isPortrait ? catCarousel.top : parent.bottom
+                anchors.bottomMargin: middleArea.isPortrait ? (14 * root.uiScale) : 0
+                width: middleArea.isPortrait ? parent.width : parent.width * 0.41
 
                 readonly property real termR: 22 * root.uiScale
 
@@ -310,8 +318,10 @@ Item {
                     anchors.left: parent.left
                     width: parent.termR
                     height: parent.termR
+                    property color maskColor: root.bgColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = "#1d1b20"
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width, 0)
                         ctx.arc(width, height, width, -Math.PI / 2, Math.PI, true); ctx.closePath(); ctx.fill()
                     }
@@ -323,8 +333,10 @@ Item {
                     anchors.right: parent.right
                     width: parent.termR
                     height: parent.termR
+                    property color maskColor: root.bgColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = "#1d1b20"
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(width, 0); ctx.lineTo(0, 0)
                         ctx.arc(0, height, width, -Math.PI / 2, 0, false); ctx.closePath(); ctx.fill()
                     }
@@ -336,8 +348,10 @@ Item {
                     anchors.left: parent.left
                     width: parent.termR
                     height: parent.termR
+                    property color maskColor: root.bgColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = "#1d1b20"
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(0, height); ctx.lineTo(width, height)
                         ctx.arc(width, 0, width, Math.PI / 2, Math.PI, false); ctx.closePath(); ctx.fill()
                     }
@@ -349,8 +363,10 @@ Item {
                     anchors.right: parent.right
                     width: parent.termR
                     height: parent.termR
+                    property color maskColor: root.bgColor
+                    onMaskColorChanged: requestPaint()
                     onPaint: {
-                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = "#1d1b20"
+                        var ctx = getContext("2d"); ctx.reset(); ctx.fillStyle = maskColor
                         ctx.beginPath(); ctx.moveTo(width, height); ctx.lineTo(0, height)
                         ctx.arc(0, 0, width, Math.PI / 2, 0, true); ctx.closePath(); ctx.fill()
                     }
@@ -470,11 +486,26 @@ Item {
                 width: parent.width
                 height: 54 * root.uiScale
 
-                M3WavyProgress {
-                    id: wavyBar
+                Text {
+                    id: totalPctLbl
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    width: root.installFinished ? (parent.width - finishBtn.width - 18 * root.uiScale) : parent.width
+                    width: 58 * root.uiScale
+                    text: Math.round(root.totalProgress * 100) + "%"
+                    color: root.accentColor
+                    font.family: root.robotoMonoFont
+                    font.pixelSize: Math.round(18 * root.uiScale)
+                    font.weight: Font.Bold
+                }
+
+                M3WavyProgress {
+                    id: wavyBar
+                    anchors.left: totalPctLbl.right
+                    anchors.leftMargin: 10 * root.uiScale
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: root.installFinished
+                           ? (parent.width - totalPctLbl.width - 10 * root.uiScale - finishBtn.width - 18 * root.uiScale)
+                           : (parent.width - totalPctLbl.width - 10 * root.uiScale)
                     uiScale: root.uiScale
                     activeColor: root.accentStrong
                     trackColor: root.isLightTheme ? "#d8d4de" : "#36343b"
@@ -516,6 +547,10 @@ Item {
         id: finishDialog
         uiScale: root.uiScale
         accentColor: root.accentColor
+        cardColor: root.cardColor
+        borderColor: root.surfaceColor
+        textColor: root.textPrimary
+        subtleColor: root.textSubtle
         title: "Install finished!"
         message: "What to do now?"
         cancelText: "Shutdown"

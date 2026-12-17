@@ -16,7 +16,7 @@ Environment=XCURSOR_THEME=Bibata-Modern-Classic
 Environment=XCURSOR_SIZE=24
 Environment=XDG_RUNTIME_DIR=/run/null-installer
 ExecStartPre=/bin/mkdir -p /run/null-installer
-ExecStartPre=-/usr/bin/plymouth deactivate
+ExecStartPre=-/usr/bin/plymouth quit --retain-splash
 ExecStart=/usr/bin/cage -s -- /usr/bin/python3 /opt/null-installer/main.py --kiosk
 Restart=always
 RestartSec=1

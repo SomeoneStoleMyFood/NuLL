@@ -11,6 +11,9 @@ Item {
     property color bgMaskColor: "#1d1b20"
     property color accentColor: "#d0bcff"
     property color accentStrong: "#4a4459"
+    property color accentContainer: "#e0dde6"
+    property color cardColor: "#2b2830"
+    property bool isLightTheme: false
 
     signal itemPicked(int index, var item)
 
@@ -48,7 +51,9 @@ Item {
             readonly property bool isLast: index === listView.count - 1
             readonly property bool isSelected: (root.selectedIndex === index) || (root.selectedValue !== "" && (modelData.title === root.selectedValue || modelData.device === root.selectedValue))
 
-            property color cardColor: isSelected ? root.accentStrong : (rowArea.containsMouse ? "#383440" : "#2b2830")
+            property color cardColor: isSelected
+                                      ? (root.isLightTheme ? root.accentContainer : root.accentStrong)
+                                      : (rowArea.containsMouse ? (root.isLightTheme ? "#ece8f2" : Qt.lighter(root.cardColor, 1.2)) : (root.isLightTheme ? "#ffffff" : root.cardColor))
             Behavior on cardColor { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
             onCardColorChanged: bgCanvas.requestPaint()
 
@@ -108,7 +113,7 @@ Item {
                             width: parent.width
                             elide: Text.ElideRight
                             text: modelData.title || ""
-                            color: "#ffffff"
+                            color: root.isLightTheme ? "#1d1b20" : "#ffffff"
                             font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                             font.pixelSize: Math.round(16 * root.uiScale)
                             font.weight: isSelected ? Font.Bold : Font.Medium
@@ -119,7 +124,7 @@ Item {
                             width: parent.width
                             elide: Text.ElideRight
                             text: modelData.subtitle || ""
-                            color: "#cac4d0"
+                            color: root.isLightTheme ? "#49454f" : "#cac4d0"
                             font.family: "Inter, Noto Sans, DejaVu Sans, sans-serif"
                             font.pixelSize: Math.round(13 * root.uiScale)
                         }
@@ -130,7 +135,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right: parent.right
                         text: modelData.rightText || ""
-                        color: isSelected ? root.accentColor : "#cac4d0"
+                        color: isSelected ? root.accentColor : (root.isLightTheme ? "#49454f" : "#cac4d0")
                         font.family: root.monoFont
                         font.pixelSize: Math.round(14 * root.uiScale)
                         font.weight: Font.Medium
@@ -171,10 +176,12 @@ Item {
         anchors.left: parent.left
         width: root.outerRadius
         height: root.outerRadius
+        property color maskColor: root.bgMaskColor
+        onMaskColorChanged: requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
-            ctx.fillStyle = root.bgMaskColor
+            ctx.fillStyle = maskColor
             ctx.beginPath()
             ctx.moveTo(0, 0)
             ctx.lineTo(width, 0)
@@ -191,10 +198,12 @@ Item {
         anchors.right: parent.right
         width: root.outerRadius
         height: root.outerRadius
+        property color maskColor: root.bgMaskColor
+        onMaskColorChanged: requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
-            ctx.fillStyle = root.bgMaskColor
+            ctx.fillStyle = maskColor
             ctx.beginPath()
             ctx.moveTo(width, 0)
             ctx.lineTo(0, 0)
@@ -211,10 +220,12 @@ Item {
         anchors.left: parent.left
         width: root.outerRadius
         height: root.outerRadius
+        property color maskColor: root.bgMaskColor
+        onMaskColorChanged: requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
-            ctx.fillStyle = root.bgMaskColor
+            ctx.fillStyle = maskColor
             ctx.beginPath()
             ctx.moveTo(0, height)
             ctx.lineTo(width, height)
@@ -231,10 +242,12 @@ Item {
         anchors.right: parent.right
         width: root.outerRadius
         height: root.outerRadius
+        property color maskColor: root.bgMaskColor
+        onMaskColorChanged: requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
-            ctx.fillStyle = root.bgMaskColor
+            ctx.fillStyle = maskColor
             ctx.beginPath()
             ctx.moveTo(width, height)
             ctx.lineTo(0, height)

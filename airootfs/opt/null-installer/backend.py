@@ -3,6 +3,8 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import tarfile
 import threading
 import time
 import urllib.request
@@ -22,6 +24,8 @@ class InstallerBackend(QObject):
     installLog = Signal(str)
     installError = Signal(str)
     installDone = Signal()
+    isoUpdateAvailable = Signal(str, str)
+    isoUpdateStatus = Signal(bool, str)
 
     @Slot("QVariantMap", result="QVariantMap")
     def buildInstallPlan(self, config):
@@ -30,11 +34,14 @@ class InstallerBackend(QObject):
         fs = config.get("filesystem", "btrfs")
         bootloader = config.get("bootloader", "systemd-boot")
         desktop = config.get("desktop", "Pure TTY")
+        dm = config.get("dm", "Auto")
         aur = config.get("aurHelper", "paru")
         stack_dev = bool(config.get("stackDev", False))
         stack_gaming = bool(config.get("stackGaming", False))
         compile_src = bool(config.get("compileFromSource", False))
         boot_splash = bool(config.get("bootSplash", True))
+        install_matugen = bool(config.get("installMatugen", False))
+        install_quickshell = bool(config.get("installQuickshell", False))
         extra = str(config.get("extraPackages", "")).split()
 
         packages = [
@@ -77,18 +84,42 @@ class InstallerBackend(QObject):
             "Hyprland": ["hyprland", "kitty", "waybar", "wofi", "xdg-desktop-portal-hyprland"],
             "Niri": ["niri", "foot", "waybar", "fuzzel", "xdg-desktop-portal-gtk"],
             "Sway": ["sway", "foot", "waybar", "wofi", "xdg-desktop-portal-wlr"],
-            "KDE Plasma": ["plasma-meta", "konsole", "dolphin", "sddm"],
-            "GNOME": ["gnome-shell", "gnome-terminal", "nautilus", "gdm"],
-            "XFCE": ["xfce4", "lightdm", "lightdm-gtk-greeter"],
+            "KDE Plasma": ["plasma-meta", "konsole", "dolphin"],
+            "GNOME": ["gnome-shell", "gnome-terminal", "nautilus"],
+            "XFCE": ["xfce4"],
         }
         if desktop in de_map:
             packages.extend(de_map[desktop])
+
+        if desktop in ("Hyprland", "Niri", "Sway"):
+            if install_matugen and "matugen" not in packages:
+                packages.append("matugen")
+            if install_quickshell and "quickshell" not in packages:
+                packages.append("quickshell")
+
+        effective_dm = dm
+        if effective_dm == "Auto":
             if desktop == "KDE Plasma":
-                services.append("sddm.service")
+                effective_dm = "sddm"
             elif desktop == "GNOME":
-                services.append("gdm.service")
+                effective_dm = "gdm"
             elif desktop == "XFCE":
-                services.append("lightdm.service")
+                effective_dm = "lightdm"
+            else:
+                effective_dm = "None"
+
+        if effective_dm == "sddm":
+            packages.append("sddm")
+            services.append("sddm.service")
+        elif effective_dm == "gdm":
+            packages.append("gdm")
+            services.append("gdm.service")
+        elif effective_dm == "lightdm":
+            packages.extend(["lightdm", "lightdm-gtk-greeter"])
+            services.append("lightdm.service")
+        elif effective_dm == "ly":
+            packages.append("ly")
+            services.append("ly.service")
 
         if stack_dev or compile_src:
             for p in ["git", "base-devel", "devtools"]:
@@ -209,6 +240,7 @@ class InstallerBackend(QObject):
             Path("/mnt/boot").mkdir(parents=True, exist_ok=True)
             self._exec(["mount", efi_part, "/mnt/boot"])
 
+            self.installProgress.emit(0, total, 20, "pacstrap", "downloading packages...")
             self.installLog.emit(f":: Running pacstrap ({total} packages)...")
             if kernel == "linux-cachyos":
                 chk = subprocess.run(["pacman", "-Si", "linux-cachyos"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -224,14 +256,29 @@ class InstallerBackend(QObject):
                 text=True,
             )
             step = 0
+            dl_count = 0
+            install_count = 0
             for line in proc.stdout:
                 line = line.rstrip()
                 if line:
                     self.installLog.emit(line)
-                    if "установка " in line or "installing " in line.lower():
-                        step = min(total - 1, step + 1)
+                    low = line.lower()
+                    if "downloading " in low or "загрузка " in low or ".pkg.tar" in low:
+                        dl_count += 1
+                        pct = min(48, 20 + int(28 * dl_count / max(1, total)))
+                        self.installProgress.emit(step, total, pct, "download", line[:48])
+                    elif "checking keys" in low or "checking package integrity" in low:
+                        self.installProgress.emit(step, total, 50, "verify", "verifying packages...")
+                    elif "установка " in low or "installing " in low:
+                        install_count += 1
+                        step = min(total - 1, install_count)
                         pkg_name = packages[step] if step < len(packages) else "packages"
-                        self.installProgress.emit(step, total, 60, pkg_name, f"{pkg_name}...")
+                        pct = min(72, 50 + int(22 * install_count / max(1, total * 2)))
+                        self.installProgress.emit(step, total, pct, pkg_name, f"{pkg_name}...")
+                    elif "post-transaction hooks" in low or "запуск post-transaction" in low:
+                        self.installProgress.emit(total - 1, total, 74, "hooks", "running post-install hooks...")
+                    elif "building image" in low or "creating zstd" in low or "generating module" in low:
+                        self.installProgress.emit(total - 1, total, 78, "initramfs", line[:48])
             ret = proc.wait()
             if ret != 0:
                 raise RuntimeError(f"pacstrap exited with code {ret}")
@@ -315,6 +362,16 @@ class InstallerBackend(QObject):
             if src_null_cli.exists():
                 shutil.copy2(src_null_cli, dst_null_cli)
                 os.chmod(dst_null_cli, 0o755)
+            src_ff_logo = Path("/usr/share/null/fastfetch-logo.txt")
+            if src_ff_logo.exists():
+                dst_ff_logo = Path("/mnt/usr/share/null/fastfetch-logo.txt")
+                dst_ff_logo.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_ff_logo, dst_ff_logo)
+            src_ff_conf = Path("/etc/fastfetch/config.jsonc")
+            if src_ff_conf.exists():
+                dst_ff_conf = Path("/mnt/etc/fastfetch/config.jsonc")
+                dst_ff_conf.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_ff_conf, dst_ff_conf)
             icons_def = Path("/mnt/usr/share/icons/default")
             icons_def.mkdir(parents=True, exist_ok=True)
             (icons_def / "index.theme").write_text("[Icon Theme]\nInherits=Bibata-Modern-Classic\n")
@@ -342,46 +399,73 @@ class InstallerBackend(QObject):
                         mk_txt = mk_txt.replace("udev ", "udev plymouth ", 1)
                         mkinit_conf.write_text(mk_txt)
 
-            chroot_cmds = [
-                f"ln -sf /usr/share/zoneinfo/{tz} /etc/localtime",
-                "hwclock --systohc",
-                "locale-gen",
-            ]
-            if boot_splash:
-                chroot_cmds.append("mkinitcpio -P")
-            chroot_cmds.append(f"echo 'root:{password}' | chpasswd")
+            self.installProgress.emit(total - 1, total, 85, "config", "configuring timezone & locale...")
+            self._exec(["arch-chroot", "/mnt", "ln", "-sf", f"/usr/share/zoneinfo/{tz}", "/etc/localtime"])
+            subprocess.run(["arch-chroot", "/mnt", "hwclock", "--systohc"], timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._exec(["arch-chroot", "/mnt", "locale-gen"])
+
+            self.installProgress.emit(total - 1, total, 88, "users", "configuring users...")
+            if password:
+                subprocess.run(["arch-chroot", "/mnt", "chpasswd"], input=f"root:{password}\n", text=True, check=True)
+            else:
+                self._exec(["arch-chroot", "/mnt", "passwd", "-d", "root"])
+
+            extra_users = config.get("extraUsers") or []
+            created_users = set()
             if username and username != "root":
-                chroot_cmds.extend([
-                    f"useradd -m -G wheel -s /bin/bash {username}",
-                    f"echo '{username}:{password}' | chpasswd",
-                ])
+                self._exec(["arch-chroot", "/mnt", "useradd", "-m", "-G", "wheel", "-s", "/bin/bash", username])
+                if password:
+                    subprocess.run(["arch-chroot", "/mnt", "chpasswd"], input=f"{username}:{password}\n", text=True, check=True)
+                created_users.add(username)
+
+            for u in extra_users:
+                if not isinstance(u, dict):
+                    continue
+                uname = str(u.get("username", "")).strip()
+                upass = str(u.get("password", ""))
+                is_sudo = bool(u.get("isSudo", False))
+                if not uname or uname == "root" or uname in created_users:
+                    continue
+                cmd = ["arch-chroot", "/mnt", "useradd", "-m", "-s", "/bin/bash"]
+                if is_sudo:
+                    cmd.extend(["-G", "wheel"])
+                cmd.append(uname)
+                self._exec(cmd)
+                if upass:
+                    subprocess.run(["arch-chroot", "/mnt", "chpasswd"], input=f"{uname}:{upass}\n", text=True, check=True)
+                else:
+                    self._exec(["arch-chroot", "/mnt", "passwd", "-d", uname])
+                created_users.add(uname)
+
+            self.installProgress.emit(total - 1, total, 90, "services", "enabling systemd services...")
             for svc in services:
-                chroot_cmds.append(f"systemctl enable {svc}")
+                self._exec(["arch-chroot", "/mnt", "systemctl", "enable", svc])
 
             if swap_gb > 0 and fs != "btrfs":
-                chroot_cmds.extend([
-                    f"fallocate -l {swap_gb}G /swapfile",
-                    "chmod 600 /swapfile",
-                    "mkswap /swapfile",
-                    "echo '/swapfile none swap defaults 0 0' >> /etc/fstab",
-                ])
+                self._exec(["arch-chroot", "/mnt", "bash", "-c", f"fallocate -l {swap_gb}G /swapfile && chmod 600 /swapfile && mkswap /swapfile && echo '/swapfile none swap defaults 0 0' >> /etc/fstab"])
 
+            if boot_splash:
+                self.installProgress.emit(total - 1, total, 92, "mkinitcpio", "generating initramfs...")
+                self._exec(["arch-chroot", "/mnt", "mkinitcpio", "-P"])
+
+            splash_opts = "quiet splash loglevel=0 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0" if boot_splash else "quiet"
+            self.installProgress.emit(total - 1, total, 96, bootloader, f"installing {bootloader}...")
             if bootloader == "GRUB":
-                chroot_cmds.extend([
-                    "grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=NuLL",
-                    "grub-mkconfig -o /boot/grub/grub.cfg",
-                ])
+                grub_def = Path("/mnt/etc/default/grub")
+                if grub_def.exists():
+                    gtxt = grub_def.read_text()
+                    gtxt = re.sub(r'^GRUB_DISTRIBUTOR=.*$', 'GRUB_DISTRIBUTOR="NuLL"', gtxt, flags=re.MULTILINE)
+                    gtxt = re.sub(r'^GRUB_CMDLINE_LINUX_DEFAULT=.*$', f'GRUB_CMDLINE_LINUX_DEFAULT="{splash_opts}"', gtxt, flags=re.MULTILINE)
+                    grub_def.write_text(gtxt)
+                self._exec(["arch-chroot", "/mnt", "bash", "-c", "grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=NuLL && grub-mkconfig -o /boot/grub/grub.cfg"])
             else:
-                chroot_cmds.append("bootctl install")
-
-            self._exec(["arch-chroot", "/mnt", "bash", "-c", " && ".join(chroot_cmds)])
+                self._exec(["arch-chroot", "/mnt", "bootctl", "install"])
 
             if bootloader != "GRUB":
                 root_uuid = subprocess.check_output(["blkid", "-s", "UUID", "-o", "value", root_part], text=True).strip()
                 entries_dir = Path("/mnt/boot/loader/entries")
                 entries_dir.mkdir(parents=True, exist_ok=True)
                 Path("/mnt/boot/loader/loader.conf").write_text("default null.conf\ntimeout 3\nconsole-mode max\n")
-                splash_opts = "quiet splash loglevel=0 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0" if boot_splash else "quiet"
                 (entries_dir / "null.conf").write_text(
                     f"title   NuLL Linux\n"
                     f"linux   /vmlinuz-{kernel}\n"
@@ -389,7 +473,11 @@ class InstallerBackend(QObject):
                     f"options root=UUID={root_uuid} rw {splash_opts}\n"
                 )
 
-            self._exec(["umount", "-R", "/mnt"])
+            subprocess.run(["sync"], check=False)
+            subprocess.run(["fuser", "-km", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(0.3)
+            if subprocess.run(["umount", "-R", "/mnt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                subprocess.run(["umount", "-R", "-l", "/mnt"], check=False)
             self.installProgress.emit(total, total, 100, "complete", "NuLL installation finished!")
             self.installDone.emit()
         except Exception as exc:
@@ -398,13 +486,16 @@ class InstallerBackend(QObject):
 
     def _exec(self, cmd):
         self.installLog.emit("$ " + " ".join(cmd))
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if res.stdout:
-            for line in res.stdout.splitlines():
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        last_line = ""
+        for line in proc.stdout:
+            line = line.rstrip()
+            if line:
+                last_line = line
                 self.installLog.emit(line)
-        if res.returncode != 0:
-            tail = res.stdout.strip().splitlines()[-1] if res.stdout and res.stdout.strip() else ""
-            raise RuntimeError(f"Failed: {' '.join(cmd)}" + (f" ({tail})" if tail else ""))
+        rc = proc.wait()
+        if rc != 0:
+            raise RuntimeError(f"Failed: {' '.join(cmd)}" + (f" ({last_line})" if last_line else ""))
 
     def _fetch_cats(self):
         cache_dir = Path("/tmp/null_cats")
@@ -520,3 +611,74 @@ class InstallerBackend(QObject):
         if not disks:
             disks.append({"title": "/dev/nvme0n1", "subtitle": "Virtual / Default Drive", "rightText": "64G", "device": "/dev/nvme0n1"})
         self.disksReady.emit(disks)
+
+    @staticmethod
+    def _parse_ver(ver):
+        parts = re.findall(r"\d+", str(ver or "0"))
+        return tuple(int(p) for p in parts[:3]) + (0,) * max(0, 3 - len(parts[:3]))
+
+    @Slot()
+    def checkIsoUpdateAsync(self):
+        threading.Thread(target=self._check_iso_update, daemon=True).start()
+
+    def _check_iso_update(self):
+        ver_file = Path(__file__).resolve().parent / "VERSION"
+        local_ver = ver_file.read_text().strip() if ver_file.exists() else "1.0.0"
+        remote_tag = ""
+        headers = {"User-Agent": "NuLL-Installer/1.0", "Accept": "application/vnd.github+json"}
+        for url in (
+            "https://api.github.com/repos/SomeoneStoleMyFood/NuLL/releases/latest",
+            "https://api.github.com/repos/SomeoneStoleMyFood/NuLL/tags",
+        ):
+            try:
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=4) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, dict) and data.get("tag_name"):
+                    remote_tag = str(data["tag_name"]).strip()
+                    break
+                if isinstance(data, list) and data and data[0].get("name"):
+                    remote_tag = str(data[0]["name"]).strip()
+                    break
+            except Exception:
+                continue
+        if remote_tag and self._parse_ver(remote_tag) > self._parse_ver(local_ver):
+            self.isoUpdateAvailable.emit(local_ver, remote_tag)
+
+    @Slot(str)
+    def applyIsoUpdateAsync(self, remote_tag):
+        threading.Thread(target=self._apply_iso_update, args=(remote_tag,), daemon=True).start()
+
+    def _apply_iso_update(self, remote_tag):
+        try:
+            url = f"https://github.com/SomeoneStoleMyFood/NuLL/archive/refs/tags/{remote_tag}.tar.gz"
+            tmp_tgz = Path("/tmp/null-iso-update.tar.gz")
+            tmp_dir = Path("/tmp/null-iso-update-src")
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            req = urllib.request.Request(url, headers={"User-Agent": "NuLL-Installer/1.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                tmp_tgz.write_bytes(resp.read())
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(tmp_tgz, "r:gz") as tf:
+                tf.extractall(tmp_dir)
+            roots = [p for p in tmp_dir.iterdir() if p.is_dir()]
+            if not roots:
+                raise RuntimeError("Empty update archive")
+            src_root = roots[0]
+            app_dir = Path(__file__).resolve().parent
+            if (src_root / "installer").is_dir():
+                shutil.copytree(src_root / "installer", app_dir, dirs_exist_ok=True)
+            (app_dir / "VERSION").write_text(remote_tag.lstrip("v") + "\n")
+            null_cli = src_root / "airootfs" / "usr" / "local" / "bin" / "null"
+            if null_cli.is_file() and os.access("/usr/local/bin", os.W_OK):
+                shutil.copy2(null_cli, "/usr/local/bin/null")
+                os.chmod("/usr/local/bin/null", 0o755)
+            tmp_tgz.unlink(missing_ok=True)
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            self.isoUpdateStatus.emit(True, remote_tag)
+        except Exception as exc:
+            self.isoUpdateStatus.emit(False, str(exc))
+
+    @Slot()
+    def restartInstaller(self):
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve().parent / "main.py")])

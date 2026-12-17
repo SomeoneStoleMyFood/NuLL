@@ -8,15 +8,18 @@ Rectangle {
     property string unit: "GB"
     property real uiScale: 1.0
     property string fontFamily: "Inter, Noto Sans, DejaVu Sans, sans-serif"
+    property color accentColor: "#d0bcff"
+    property color cardColor: "#2b2830"
+    property color borderColor: "#49454f"
 
     signal valueEdited(int val)
 
     implicitWidth: 108 * uiScale
     implicitHeight: 116 * uiScale
     radius: 20 * uiScale
-    color: "#2b2830"
+    color: root.cardColor
     border.width: 1
-    border.color: "#49454f"
+    border.color: root.borderColor
     clip: true
 
     property real rollOffset: 0
@@ -81,7 +84,7 @@ Rectangle {
                 visible: root.unit !== ""
                 anchors.baseline: mainNum.baseline
                 text: root.unit
-                color: "#d0bcff"
+                color: root.accentColor
                 font.family: root.fontFamily
                 font.pixelSize: Math.round(13 * root.uiScale)
                 font.weight: Font.Bold
