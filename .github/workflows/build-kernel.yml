@@ -31,7 +31,7 @@ jobs:
           sed -i 's/^_processor_opt=.*/_processor_opt=v3/' PKGBUILD
           sed -i 's/scripts\/config /scripts\/config --enable CONFIG_RUST /' PKGBUILD || true
           chown -R builder:builder /tmp/cachy-src
-          su builder -c "cd /tmp/cachy-src/linux-cachyos && makepkg -s --noconfirm --skippgpcheck"
+          su builder -c "cd /tmp/cachy-src/linux-cachyos && makepkg -d --noconfirm --skippgpcheck"
           mkdir -p /__w/NuLL/NuLL/kernel-out
           cp /tmp/cachy-src/linux-cachyos/*.pkg.tar.zst /__w/NuLL/NuLL/kernel-out/
 
