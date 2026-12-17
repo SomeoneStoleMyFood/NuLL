@@ -6,6 +6,8 @@ Item {
     property int currentIndex: 0
     property real uiScale: 1.0
     property color bgMaskColor: "#1d1b20"
+    property color cardBgColor: "#2b2830"
+    property color iconTintColor: "#7a7485"
 
     implicitWidth: 640 * uiScale
     implicitHeight: 220 * uiScale
@@ -15,7 +17,6 @@ Item {
     readonly property real gap: 8 * uiScale
     readonly property real cornerR: 26 * uiScale
 
-    // Multi-Browse slot widths: [Large, Large, Medium, Small]
     readonly property real w0: (width - gap * 3) * 0.35
     readonly property real w1: (width - gap * 3) * 0.35
     readonly property real w2: (width - gap * 3) * 0.18
@@ -26,7 +27,6 @@ Item {
     readonly property real x2: x1 + w1 + gap
     readonly property real x3: x2 + w2 + gap
 
-    // Auto-advance every 10 seconds
     Timer {
         interval: 10000
         repeat: true
@@ -57,7 +57,6 @@ Item {
 
             readonly property real targetOpacity: rel <= 3 ? 1.0 : 0.0
 
-            // Snap instantly when wrapping from offscreen-left to offscreen-right
             property bool animatePos: rel <= 4 || rel === root.totalCount - 1
 
             x: targetX
@@ -81,7 +80,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: root.cornerR
-                color: "#ece6f0"
+                color: root.cardBgColor
                 clip: true
                 scale: slotArea.pressed ? 0.97 : 1.0
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutQuint } }
@@ -90,7 +89,7 @@ Item {
                     visible: catImg.status !== Image.Ready
                     anchors.centerIn: parent
                     text: "\ue3f4"
-                    color: "#b8b0c2"
+                    color: root.iconTintColor
                     font.pixelSize: Math.round((cardItem.rel === 3 ? 20 : 42) * root.uiScale)
                 }
 
@@ -105,7 +104,6 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
                 }
 
-                // 4 crisp corner masks so cropped photo always keeps exact rounded corners
                 Canvas {
                     z: 5
                     anchors.top: parent.top

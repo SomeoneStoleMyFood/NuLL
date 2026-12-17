@@ -2,7 +2,7 @@ import QtQuick
 
 Item {
     id: root
-    property real progress: 0.25 // 0.0 .. 1.0
+    property real progress: 0.25
     property real uiScale: 1.0
     property color activeColor: "#6750a4"
     property color trackColor: "#e6e0e9"
@@ -26,11 +26,9 @@ Item {
             var dp = Math.max(0, root.displayProgress - root.prevProgress)
             root.prevProgress = root.displayProgress
 
-            // Normalized advancement speed (0..1)
             var targetBoost = Math.min(1.0, (dp / dt) * 6.0)
             root.surgeBoost = root.surgeBoost * 0.88 + targetBoost * 0.12
 
-            // Gentle swim with moderate surge while claiming territory
             root.wavePhase = (root.wavePhase + dt * (2.2 + root.surgeBoost * 5.5)) % (Math.PI * 200)
             canvas.requestPaint()
         }
@@ -57,7 +55,6 @@ Item {
             var usableW = Math.max(10, w - pad * 2)
             var splitX = pad + usableW * p
 
-            // Active smooth rounded wavy segment
             if (splitX > pad + 2) {
                 var amp = (3.5 + root.surgeBoost * 0.5) * root.uiScale
                 var freq = 0.11 / Math.max(0.5, root.uiScale)
@@ -83,7 +80,6 @@ Item {
                 ctx.stroke()
             }
 
-            // End stop dot (only visible when < 99%, with clear gap before it)
             var dotR = 5 * root.uiScale
             var dotX = w - pad
             var dotGap = 14 * root.uiScale

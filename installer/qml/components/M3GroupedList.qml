@@ -2,7 +2,7 @@ import QtQuick
 
 Item {
     id: root
-    property var modelDataList: [] // array of { title, subtitle, rightText }
+    property var modelDataList: []
     property int selectedIndex: -1
     property string selectedValue: ""
     property real uiScale: 1.0
@@ -153,7 +153,6 @@ Item {
         }
     }
 
-    // Smooth mouse-wheel scrolling handler over the entire list
     WheelHandler {
         target: null
         onWheel: function(event) {
@@ -166,7 +165,6 @@ Item {
         }
     }
 
-    // 4 crisp rounded outer corner masks so scrolled items clip cleanly to outerRadius
     Canvas {
         z: 10
         anchors.top: parent.top

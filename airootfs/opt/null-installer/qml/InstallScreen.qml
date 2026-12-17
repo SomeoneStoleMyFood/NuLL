@@ -12,11 +12,16 @@ Item {
     property string robotoMonoFont: ""
     property bool kioskMode: false
     property color bgColor: "#1d1b20"
+    property color surfaceColor: "#322f35"
+    property color cardColor: "#2b2830"
     property color textPrimary: "#ffffff"
     property color textSubtle: "#e6e1e5"
     property string logoSource: "../assets/logo.png"
     property color accentColor: "#d0bcff"
     property color accentStrong: "#6750a4"
+    property color accentContainer: "#e8def8"
+    property color accentOnContainer: "#1d1b20"
+    property bool isLightTheme: false
     property color btnBase: "#4a4459"
     property color btnHover: "#5a536c"
     property color btnPress: "#3c3749"
@@ -40,7 +45,7 @@ Item {
 
     readonly property var funFacts: [
         "Did you know? NuLL keeps your system free of preinstalled bloat.",
-        "Did you know? pacman -Syu updates your entire system in one command.",
+        "Did you know? null update updates NuLL and all your packages in one command.",
         "Did you know? systemd-timesyncd keeps your clock synced with zero extra bloat.",
         "Did you know? nftables & ufw protect your ports out of the box.",
         "Did you know? Arch Linux lets you build everything your own way."
@@ -120,7 +125,6 @@ Item {
         onTriggered: root.factIndex = (root.factIndex + 1) % root.funFacts.length
     }
 
-    // Error Toast Notification (top-right, shown only on error)
     Rectangle {
         id: errorToast
         z: 50
@@ -128,10 +132,10 @@ Item {
         anchors.right: parent.right
         anchors.topMargin: 24 * root.uiScale
         anchors.rightMargin: root.hasError ? (28 * root.uiScale) : (-width - 40 * root.uiScale)
-        width: 340 * root.uiScale
-        height: 74 * root.uiScale
+        width: Math.min(parent.width * 0.45, 420 * root.uiScale)
+        height: Math.max(74 * root.uiScale, errCol.height + 28 * root.uiScale)
         radius: 18 * root.uiScale
-        color: "#ece6f0"
+        color: root.surfaceColor
         opacity: root.hasError ? 1.0 : 0.0
 
         Behavior on anchors.rightMargin { NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
@@ -147,12 +151,12 @@ Item {
                 width: 40 * root.uiScale
                 height: 40 * root.uiScale
                 radius: width / 2
-                color: "#d8cef0"
+                color: root.accentContainer
 
                 Text {
                     anchors.centerIn: parent
                     text: "!"
-                    color: "#381e72"
+                    color: root.accentOnContainer
                     font.family: root.robotoMonoFont
                     font.pixelSize: Math.round(18 * root.uiScale)
                     font.weight: Font.Bold
@@ -160,17 +164,24 @@ Item {
             }
 
             Column {
+                id: errCol
                 anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 54 * root.uiScale
                 spacing: 2 * root.uiScale
                 Text {
+                    width: parent.width
                     text: "NuLL Installer"
-                    color: "#1d1b20"
+                    color: root.textPrimary
                     font.pixelSize: Math.round(14 * root.uiScale)
                     font.weight: Font.Bold
                 }
                 Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
                     text: root.errorMessage
-                    color: "#49454f"
+                    color: root.textSubtle
                     font.pixelSize: Math.round(12 * root.uiScale)
                 }
             }
@@ -184,7 +195,6 @@ Item {
         anchors.topMargin: 26 * root.uiScale
         anchors.bottomMargin: 20 * root.uiScale
 
-        // Top-left: Logo + Installing NuLL... + Rotating Fun Facts
         Column {
             id: topBrand
             anchors.top: parent.top
@@ -217,7 +227,6 @@ Item {
             }
         }
 
-        // Middle Row: Multi-Browse Cat Carousel (left) + root@<pcName> Terminal (right)
         Item {
             id: middleArea
             anchors.left: parent.left
@@ -234,10 +243,11 @@ Item {
                 width: parent.width * 0.57
                 uiScale: root.uiScale
                 bgMaskColor: root.bgColor
+                cardBgColor: root.cardColor
+                iconTintColor: root.textSubtle
                 imageUrls: root.catUrls
             }
 
-            // Terminal log window with crisp rounded top & bottom corners
             Item {
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -252,21 +262,20 @@ Item {
                     color: "#000000"
                     clip: true
 
-                    // Light top bar: root@<pcName>
                     Rectangle {
                         id: termBar
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
                         height: 32 * root.uiScale
-                        color: "#ece6f0"
+                        color: root.surfaceColor
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 16 * root.uiScale
                             text: "root@" + root.pcName
-                            color: "#49454f"
+                            color: root.textSubtle
                             font.family: root.robotoMonoFont
                             font.pixelSize: Math.round(13 * root.uiScale)
                             font.weight: Font.Medium
@@ -295,7 +304,6 @@ Item {
                     }
                 }
 
-                // 4 crisp corner masks so terminal top & bottom are truly rounded
                 Canvas {
                     z: 10
                     anchors.top: parent.top
@@ -351,7 +359,6 @@ Item {
             }
         }
 
-        // Bottom Progress Section + Material 3 Wavy Bar
         Column {
             id: bottomProgressArea
             anchors.left: parent.left
@@ -388,7 +395,6 @@ Item {
                             font.weight: Font.Bold
                         }
 
-                        // Thick smooth determinate circular progress ring
                         Canvas {
                             id: spinnerCanvas
                             anchors.verticalCenter: parent.verticalCenter
@@ -405,13 +411,11 @@ Item {
                                 ctx.lineWidth = lw
                                 ctx.lineCap = "round"
 
-                                // Track
                                 ctx.strokeStyle = "#36343b"
                                 ctx.beginPath()
                                 ctx.arc(width / 2, height / 2, r, 0, Math.PI * 2)
                                 ctx.stroke()
 
-                                // Active arc
                                 ctx.strokeStyle = root.accentColor
                                 ctx.beginPath()
                                 ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, smoothPct))
@@ -428,12 +432,12 @@ Item {
                             width: 52 * root.uiScale
                             height: 22 * root.uiScale
                             radius: 11 * root.uiScale
-                            color: "#ece6f0"
+                            color: root.accentContainer
 
                             Text {
                                 anchors.centerIn: parent
                                 text: root.subProgress + "%"
-                                color: "#1d1b20"
+                                color: root.accentOnContainer
                                 font.family: root.robotoMonoFont
                                 font.pixelSize: Math.round(11 * root.uiScale)
                                 font.weight: Font.Bold
@@ -473,6 +477,7 @@ Item {
                     width: root.installFinished ? (parent.width - finishBtn.width - 18 * root.uiScale) : parent.width
                     uiScale: root.uiScale
                     activeColor: root.accentStrong
+                    trackColor: root.isLightTheme ? "#d8d4de" : "#36343b"
                     progress: root.totalProgress
 
                     Behavior on width {

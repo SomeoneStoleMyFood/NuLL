@@ -51,7 +51,6 @@ Item {
                 Behavior on border.color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutQuint } }
 
-                // Hero content
                 Column {
                     anchors.centerIn: parent
                     width: Math.max(0, parent.width - 36 * root.uiScale)
@@ -91,7 +90,6 @@ Item {
                     }
                 }
 
-                // Peek badge
                 Text {
                     anchors.centerIn: parent
                     text: root.items[index].badge

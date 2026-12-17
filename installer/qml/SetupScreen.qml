@@ -11,6 +11,10 @@ Item {
     property string robotoMonoFont: ""
     property color bgColor: "#1d1b20"
     property color surfaceColor: "#322f35"
+    onSurfaceColorChanged: {
+        topEar.requestPaint()
+        botEar.requestPaint()
+    }
     property color textPrimary: "#ffffff"
     property color textSubtle: "#e6e1e5"
     property string logoSource: "../assets/logo.png"
@@ -22,7 +26,6 @@ Item {
     signal backRequested()
     signal summaryRequested(var config)
 
-    // Installer state
     property int currentCategory: 0
     property int transitionDir: 1
     property string timezoneSearch: ""
@@ -59,7 +62,6 @@ Item {
     property bool stackGaming: false
     property string extraPackages: ""
 
-    // Real backend-populated lists
     property var allTimezones: []
     property var filteredTimezones: []
     property var networkList: [
@@ -118,8 +120,7 @@ Item {
     ]
 
     readonly property real sidebarWidth: Math.max(210 * uiScale, Math.min(280 * uiScale, width * 0.22))
-    readonly property real hugThickness: 4 * uiScale
-    readonly property real hugRadius: 14 * uiScale
+    readonly property real hugRadius: 20 * uiScale
 
     property var pendingExitCallback: null
     property bool dataLoadedOnce: false
@@ -203,6 +204,8 @@ Item {
 
     function enterScreen() {
         rebuildUserList()
+        topEar.requestPaint()
+        botEar.requestPaint()
         if (!dataLoadedOnce && typeof backend !== "undefined" && backend) {
             dataLoadedOnce = true
             backend.loadAllAsync()
@@ -251,7 +254,6 @@ Item {
         NumberAnimation { target: pagesContainer; property: "xOffset"; from: root.transitionDir * 36 * root.uiScale; to: 0; duration: 460; easing.type: Easing.OutQuint }
     }
 
-    // Left Sidebar + Subtle Hugging "Ears" (step-by-step indicator, no random jumping!)
     Item {
         id: sidebarGroup
         x: 0
@@ -348,18 +350,10 @@ Item {
             }
         }
 
-        // Subtle top hug strip + small concave top-left ear
-        Rectangle {
-            x: root.sidebarWidth - 1
-            y: 0
-            width: root.width - root.sidebarWidth + 1
-            height: root.hugThickness
-            color: root.surfaceColor
-        }
-
         Canvas {
+            id: topEar
             x: root.sidebarWidth
-            y: root.hugThickness
+            y: 0
             width: root.hugRadius
             height: root.hugRadius
             onPaint: {
@@ -377,18 +371,10 @@ Item {
             onHeightChanged: requestPaint()
         }
 
-        // Subtle bottom hug strip + small concave bottom-left ear
-        Rectangle {
-            x: root.sidebarWidth - 1
-            y: parent.height - root.hugThickness
-            width: root.width - root.sidebarWidth + 1
-            height: root.hugThickness
-            color: root.surfaceColor
-        }
-
         Canvas {
+            id: botEar
             x: root.sidebarWidth
-            y: parent.height - root.hugThickness - root.hugRadius
+            y: parent.height - root.hugRadius
             width: root.hugRadius
             height: root.hugRadius
             onPaint: {
@@ -407,7 +393,6 @@ Item {
         }
     }
 
-    // Right Content Area
     Item {
         id: contentGroup
         anchors.left: parent.left
@@ -415,9 +400,9 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 44 * root.uiScale
         anchors.top: parent.top
-        anchors.topMargin: root.hugThickness + 32 * root.uiScale
+        anchors.topMargin: 34 * root.uiScale
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.hugThickness + 28 * root.uiScale
+        anchors.bottomMargin: 30 * root.uiScale
 
         property real xOffset: 0
         transform: Translate { x: contentGroup.xOffset }
@@ -458,7 +443,6 @@ Item {
             property real xOffset: 0
             transform: Translate { x: pagesContainer.xOffset }
 
-            // 0: Region & Time
             Row {
                 visible: root.currentCategory === 0
                 anchors.fill: parent
@@ -537,7 +521,6 @@ Item {
                 }
             }
 
-            // 1: Network (Full width & height 2-column layout)
             Row {
                 visible: root.currentCategory === 1
                 anchors.fill: parent
@@ -663,7 +646,6 @@ Item {
                 }
             }
 
-            // 2: Disk & Partitions (2-column generous layout)
             Row {
                 visible: root.currentCategory === 2
                 anchors.fill: parent
@@ -766,7 +748,6 @@ Item {
                 }
             }
 
-            // 3: User & Hostname
             Column {
                 visible: root.currentCategory === 3
                 spacing: 20 * root.uiScale
@@ -857,7 +838,6 @@ Item {
                 }
             }
 
-            // 4: Kernel & Boot
             Row {
                 visible: root.currentCategory === 4
                 anchors.fill: parent
@@ -929,7 +909,6 @@ Item {
                 }
             }
 
-            // 5: Packages (DE/WM + AUR Helper + Stacks)
             Row {
                 visible: root.currentCategory === 5
                 anchors.fill: parent
@@ -1061,7 +1040,6 @@ Item {
             }
         }
 
-        // Bottom-right half-pill Split Nav (Back + Next / Summary on last step)
         M3SplitNav {
             id: bottomNav
             anchors.right: parent.right
@@ -1105,7 +1083,6 @@ Item {
         }
     }
 
-    // Modal Dialog for Primary Sudo User or Creating / Editing Extra Users
     Item {
         id: userModal
         anchors.fill: parent

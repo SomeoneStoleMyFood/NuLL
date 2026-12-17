@@ -23,7 +23,6 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4 * root.uiScale
 
-        // Left half-pill (Back)
         Item {
             id: backBtn
             visible: root.showBack
@@ -96,7 +95,6 @@ Item {
             }
         }
 
-        // Right half-pill (Next / Summary)
         Item {
             id: nextBtn
             width: 140 * root.uiScale

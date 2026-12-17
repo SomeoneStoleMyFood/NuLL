@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CMD="${1:-help}"
+REPO_RAW="https://raw.githubusercontent.com/SomeoneStoleMyFood/NuLL/main"
+
+case "$CMD" in
+  update)
+    echo ":: Updating NuLL system configuration..."
+    if command -v curl >/dev/null 2>&1; then
+      TMP_CLI=$(mktemp)
+      if curl -fsSL "${REPO_RAW}/airootfs/usr/local/bin/null" -o "$TMP_CLI" 2>/dev/null; then
+        sudo install -m 755 "$TMP_CLI" /usr/local/bin/null || true
+      fi
+      rm -f "$TMP_CLI"
+
+      TMP_SYSCTL=$(mktemp)
+      if curl -fsSL "${REPO_RAW}/airootfs/etc/sysctl.d/99-null-hardening.conf" -o "$TMP_SYSCTL" 2>/dev/null; then
+        sudo install -m 644 "$TMP_SYSCTL" /etc/sysctl.d/99-null-hardening.conf || true
+        sudo sysctl --system >/dev/null 2>&1 || true
+      fi
+      rm -f "$TMP_SYSCTL"
+    fi
+
+    echo ":: Updating packages via pacman -Syu..."
+    sudo pacman -Syu
+
+    if command -v paru >/dev/null 2>&1; then
+      echo ":: Updating AUR packages via paru..."
+      paru -Sua
+    elif command -v yay >/dev/null 2>&1; then
+      echo ":: Updating AUR packages via yay..."
+      yay -Sua
+    fi
+    echo ":: NuLL update complete!"
+    ;;
+  info)
+    echo "NuLL Linux ($(uname -r))"
+    cat /etc/os-release 2>/dev/null | grep -E '^(NAME|PRETTY_NAME)=' || true
+    ;;
+  help|*)
+    cat <<'EOF'
+NuLL CLI — Arch based distro without slop
+
+Usage:
+  null update    Update NuLL configs from repo + all packages (pacman -Syu / AUR)
+  null info      Show NuLL system and kernel info
+  null help      Show this help message
+EOF
+    ;;
+esac

@@ -21,7 +21,6 @@ Item {
 
     readonly property real handleX: norm * (width - handle.width)
 
-    // Active track (left)
     Rectangle {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
@@ -31,7 +30,6 @@ Item {
         color: root.accentStrong
     }
 
-    // Inactive track (right)
     Rectangle {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -51,7 +49,6 @@ Item {
         }
     }
 
-    // Vertical pill handle
     Rectangle {
         id: handle
         x: root.handleX

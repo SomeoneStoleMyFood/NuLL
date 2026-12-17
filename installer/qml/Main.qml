@@ -13,13 +13,16 @@ Window {
 
     property bool kioskMode: false
 
-    // Responsive scale factor adapted to monitor resolution & window size
+    onClosing: function(close) {
+        if (kioskMode) {
+            close.accepted = false
+        }
+    }
+
     readonly property real uiScale: Math.max(0.5, Math.min(2.6, Math.min(width / 1280, height / 720)))
 
-    // Theme palette
     readonly property color bgBlack: "#000000"
 
-    // 5 selectable full themes: Green, Purple, Orange, Black, White
     property int accentIndex: 1
     readonly property var accentThemes: [
         { name: "Green",  swatch: "#a6e3a1", bg: "#141c16", surface: "#222c24", card: "#29352c", text: "#ffffff", subtle: "#cde0d0", accent: "#a6e3a1", strong: "#2e7d32", btnBase: "#244228", btnHover: "#2f5735", btnPress: "#1a331d", btnText: "#ffffff", container: "#c8f5c4", onContainer: "#0b200d", isLight: false },
@@ -111,7 +114,6 @@ Window {
         }
     }
 
-    // Main background rect that smoothly fades from black boot screen to active theme bg
     Rectangle {
         id: background
         anchors.fill: parent
@@ -123,7 +125,6 @@ Window {
             ColorAnimation { duration: 320; easing.type: Easing.OutCubic }
         }
 
-        // Centered content wrapper anchored to screen center (Welcome Screen)
         Item {
             id: welcomeScreen
             anchors.centerIn: parent
@@ -137,7 +138,6 @@ Window {
             Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
-            // 1. Logo (starts visible at screen center matching Plymouth splash, then glides into place)
             Item {
                 id: logoWrap
                 anchors.top: parent.top
@@ -159,7 +159,6 @@ Window {
                 }
             }
 
-            // 2. "NuLL" per-letter pop animation (Roboto Mono)
             Row {
                 id: titleRow
                 anchors.top: logoWrap.bottom
@@ -221,7 +220,6 @@ Window {
                 }
             }
 
-            // 3. Subtitle "Arch based distro without slop" smooth wave
             Row {
                 id: subtitleRow
                 anchors.top: titleRow.bottom
@@ -275,7 +273,6 @@ Window {
                 }
             }
 
-            // 3.5 Accent Color Picker (between subtitle and Install button)
             Item {
                 id: accentPickerWrap
                 anchors.top: subtitleRow.bottom
@@ -322,7 +319,6 @@ Window {
                 }
             }
 
-            // 4. Install Button (lower down, slides out smoothly)
             Item {
                 id: installBtnWrap
                 anchors.top: accentPickerWrap.bottom
@@ -339,7 +335,6 @@ Window {
                 Rectangle {
                     id: installBtn
                     anchors.fill: parent
-                    // Base: large rounding (28); Hover: smaller rounding (14), no scale-up; Pressed: full pill (height/2) + slight pull-back (0.94)
                     radius: btnArea.pressed ? (height / 2) : (btnArea.containsMouse ? 14 * root.uiScale : 28 * root.uiScale)
                     color: btnArea.pressed ? root.btnPress : (btnArea.containsMouse ? root.btnHover : root.btnBase)
                     scale: btnArea.pressed ? 0.94 : 1.0
@@ -435,11 +430,16 @@ Window {
             materialFont: materialIconsFont.name
             robotoMonoFont: robotoMonoFont.name
             bgColor: root.bgTarget
+            surfaceColor: root.surfaceColor
+            cardColor: root.cardColor
             textPrimary: root.textPrimary
             textSubtle: root.textSubtle
             logoSource: root.logoSource
             accentColor: root.accentColor
             accentStrong: root.accentStrong
+            accentContainer: root.accentContainer
+            accentOnContainer: root.accentOnContainer
+            isLightTheme: root.curTheme.isLight
             btnBase: root.btnBase
             btnHover: root.btnHover
             btnPress: root.btnPress
@@ -461,12 +461,10 @@ Window {
         }
     }
 
-    // Master boot-to-welcome animation choreography
     SequentialAnimation {
         id: introSequence
         running: true
 
-        // Step 1: Black boot screen -> #1d1b20 while logo smoothly glides from center into installer position
         PauseAnimation { duration: 350 }
         ParallelAnimation {
             ColorAnimation {
@@ -492,25 +490,21 @@ Window {
             }
         }
 
-        // Step 3: Trigger staggered "NuLL" letters
         ScriptAction {
             script: titleStaggerTimer.start()
         }
         PauseAnimation { duration: 260 }
 
-        // Step 4: Trigger staggered subtitle letters
         ScriptAction {
             script: subStaggerTimer.start()
         }
         PauseAnimation { duration: 320 }
 
-        // Step 4.5: Accent picker glides in
         ParallelAnimation {
             NumberAnimation { target: accentPickerWrap; property: "opacity"; to: 1; duration: 380; easing.type: Easing.OutCubic }
             NumberAnimation { target: accentPickerWrap; property: "yOffset"; to: 0; duration: 420; easing.type: Easing.OutQuint }
         }
 
-        // Step 5: Install button slides up smoothly
         ParallelAnimation {
             NumberAnimation { target: installBtnWrap; property: "opacity"; to: 1; duration: 480; easing.type: Easing.OutCubic }
             NumberAnimation { target: installBtnWrap; property: "yOffset"; to: 0; duration: 540; easing.type: Easing.OutCubic }

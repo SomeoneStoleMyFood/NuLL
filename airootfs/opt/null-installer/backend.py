@@ -151,7 +151,6 @@ class InstallerBackend(QObject):
         is_live = os.geteuid() == 0 and (Path("/run/archiso").exists() or os.environ.get("NULL_REAL_INSTALL") == "1")
 
         if not is_live:
-            # Safe host preview mode: simulate real package installation steps without touching disks
             self.installLog.emit(":: [Preview Mode] Host disk untouched; simulating installation...")
             for idx, pkg in enumerate(packages):
                 for pct in (15, 45, 75, 100):
@@ -165,7 +164,6 @@ class InstallerBackend(QObject):
             self.installDone.emit()
             return
 
-        # Real Live ISO installation
         try:
             disk = config.get("targetDisk", "/dev/nvme0n1")
             fs = config.get("filesystem", "btrfs")
@@ -195,6 +193,9 @@ class InstallerBackend(QObject):
             self._exec(["parted", "-s", disk, "mkpart", "EFI", "fat32", "1MiB", "513MiB"])
             self._exec(["parted", "-s", disk, "set", "1", "esp", "on"])
             self._exec(["parted", "-s", disk, "mkpart", "ROOT", fs, "513MiB", "100%"])
+            subprocess.run(["partprobe", disk], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["udevadm", "settle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(0.5)
 
             self._exec(["mkfs.fat", "-F32", efi_part])
             if fs == "btrfs":
@@ -209,6 +210,13 @@ class InstallerBackend(QObject):
             self._exec(["mount", efi_part, "/mnt/boot"])
 
             self.installLog.emit(f":: Running pacstrap ({total} packages)...")
+            if kernel == "linux-cachyos":
+                chk = subprocess.run(["pacman", "-Si", "linux-cachyos"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if chk.returncode != 0:
+                    self.installLog.emit(":: Note: linux-cachyos repo not configured on ISO; using linux")
+                    packages = ["linux" if p == "linux-cachyos" else p for p in packages]
+                    kernel = "linux"
+
             proc = subprocess.Popen(
                 ["pacstrap", "-K", "/mnt"] + packages,
                 stdout=subprocess.PIPE,
@@ -232,7 +240,6 @@ class InstallerBackend(QObject):
             fstab = subprocess.check_output(["genfstab", "-U", "/mnt"], text=True)
             Path("/mnt/etc/fstab").write_text(fstab)
 
-            # Branding & base config
             Path("/mnt/etc/hostname").write_text(hostname + "\n")
             Path("/mnt/etc/locale.conf").write_text(f"LANG={locale}\n")
             locale_gen = Path("/mnt/etc/locale.gen")
@@ -248,7 +255,6 @@ class InstallerBackend(QObject):
                 'ANSI_COLOR="38;2;208;188;255"\n'
             )
 
-            # Security hardening (sysctl + nftables default-drop + opendoas)
             sysctl_dir = Path("/mnt/etc/sysctl.d")
             sysctl_dir.mkdir(parents=True, exist_ok=True)
             (sysctl_dir / "99-null-hardening.conf").write_text(
@@ -304,6 +310,11 @@ class InstallerBackend(QObject):
             sudo_shim = local_bin / "sudo"
             sudo_shim.write_text("#!/bin/sh\nexec /usr/bin/doas \"$@\"\n")
             os.chmod(sudo_shim, 0o755)
+            src_null_cli = Path("/usr/local/bin/null")
+            dst_null_cli = local_bin / "null"
+            if src_null_cli.exists():
+                shutil.copy2(src_null_cli, dst_null_cli)
+                os.chmod(dst_null_cli, 0o755)
             icons_def = Path("/mnt/usr/share/icons/default")
             icons_def.mkdir(parents=True, exist_ok=True)
             (icons_def / "index.theme").write_text("[Icon Theme]\nInherits=Bibata-Modern-Classic\n")
@@ -392,26 +403,36 @@ class InstallerBackend(QObject):
             for line in res.stdout.splitlines():
                 self.installLog.emit(line)
         if res.returncode != 0:
-            raise RuntimeError(f"Command failed ({res.returncode}): {' '.join(cmd)}")
+            tail = res.stdout.strip().splitlines()[-1] if res.stdout and res.stdout.strip() else ""
+            raise RuntimeError(f"Failed: {' '.join(cmd)}" + (f" ({tail})" if tail else ""))
 
     def _fetch_cats(self):
         cache_dir = Path("/tmp/null_cats")
         cache_dir.mkdir(parents=True, exist_ok=True)
         urls = []
-        for i in range(6):
-            dest = cache_dir / f"cat_{i}.jpg"
-            if not dest.exists() or dest.stat().st_size < 1024:
-                try:
-                    req = urllib.request.Request(
-                        f"https://cataas.com/cat?width=600&height=600&t={i}",
-                        headers={"User-Agent": "NuLL-Installer/1.0"},
-                    )
-                    with urllib.request.urlopen(req, timeout=8) as resp:
-                        dest.write_bytes(resp.read())
-                except Exception:
-                    pass
-            if dest.exists() and dest.stat().st_size > 0:
-                urls.append(dest.as_uri())
+        try:
+            api_req = urllib.request.Request(
+                "https://api.thecatapi.com/v1/images/search?limit=6&mime_types=jpg,png",
+                headers={"User-Agent": "NuLL-Installer/1.0"},
+            )
+            with urllib.request.urlopen(api_req, timeout=8) as resp:
+                data = json.loads(resp.read().decode())
+            for i, entry in enumerate(data[:6]):
+                img_url = entry.get("url", "")
+                if not img_url:
+                    continue
+                dest = cache_dir / f"cat_{i}.jpg"
+                if not dest.exists() or dest.stat().st_size < 1024:
+                    req = urllib.request.Request(img_url, headers={"User-Agent": "NuLL-Installer/1.0"})
+                    with urllib.request.urlopen(req, timeout=8) as r2:
+                        dest.write_bytes(r2.read())
+                if dest.exists() and dest.stat().st_size > 0:
+                    urls.append(dest.as_uri())
+        except Exception:
+            for i in range(6):
+                dest = cache_dir / f"cat_{i}.jpg"
+                if dest.exists() and dest.stat().st_size > 0:
+                    urls.append(dest.as_uri())
         self.catsReady.emit(urls)
 
     def _fetch_timezones(self):
@@ -484,10 +505,15 @@ class InstallerBackend(QObject):
             for dev in data.get("blockdevices", []):
                 if dev.get("type") != "disk":
                     continue
-                name = "/dev/" + dev.get("name", "")
+                raw_name = dev.get("name", "")
+                if raw_name.startswith(("fd", "sr", "loop", "zram", "ram")):
+                    continue
+                size = dev.get("size") or "?"
+                if size in ("0B", "4K", "0"):
+                    continue
+                name = "/dev/" + raw_name
                 model = (dev.get("model") or "Block Device").strip()
                 tran = (dev.get("tran") or "").upper()
-                size = dev.get("size") or "?"
                 disks.append({"title": name, "subtitle": model + (f" ({tran})" if tran else ""), "rightText": size, "device": name})
         except Exception:
             pass
