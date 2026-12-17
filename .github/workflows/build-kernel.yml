@@ -1,0 +1,32 @@
+name: Build linux-null Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+      options: --user root
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            bc cpio gettext libelf pahole perl python tar xz zstd \
+            clang llvm lld rust rust-bindgen rust-src git base-devel
+
+      - name: Build linux-null package
+        run: |
+          useradd -m builder || true
+          chown -R builder:builder /__w
+          su builder -c "cd kernel && makepkg -s --noconfirm"
+
+      - name: Upload built kernel packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-null-x86_64
+          path: kernel/*.pkg.tar.zst

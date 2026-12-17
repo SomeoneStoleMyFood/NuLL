@@ -1,0 +1,5 @@
+NAME="NuLL Linux"
+PRETTY_NAME="NuLL Linux"
+ID=null
+ID_LIKE=arch
+ANSI_COLOR="38;2;208;188;255"

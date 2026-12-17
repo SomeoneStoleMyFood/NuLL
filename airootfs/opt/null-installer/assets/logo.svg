@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <!-- Arch-style top peak -->
+  <path d="M80 10 L46 56 M80 10 L114 56" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized N -->
+  <path d="M26 102 V46 L68 102 V46" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized O with slash (Ø) -->
+  <circle cx="110" cy="74" r="27" stroke="#FFFFFF" stroke-width="11"/>
+  <path d="M84 102 L136 46" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"/>
+</svg>

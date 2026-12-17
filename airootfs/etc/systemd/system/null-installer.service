@@ -1,0 +1,24 @@
+[Unit]
+Description=NuLL Linux Graphical Installer
+After=systemd-user-sessions.service seatd.service plymouth-start.service
+Wants=seatd.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+Environment=QT_QPA_PLATFORM=wayland
+Environment=XCURSOR_THEME=Bibata-Modern-Classic
+Environment=XCURSOR_SIZE=24
+Environment=XDG_RUNTIME_DIR=/run/null-installer
+ExecStartPre=/bin/mkdir -p /run/null-installer
+ExecStartPre=/bin/sleep 0.3
+ExecStartPre=-/usr/bin/plymouth deactivate
+ExecStart=/usr/bin/cage -s -- /usr/bin/python3 /opt/null-installer/main.py --kiosk
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

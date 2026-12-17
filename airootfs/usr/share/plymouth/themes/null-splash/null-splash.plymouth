@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=NuLL Splash
+Description=Minimal NuLL Linux Boot Splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/null-splash
+ScriptFile=/usr/share/plymouth/themes/null-splash/null-splash.script

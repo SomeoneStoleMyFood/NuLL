@@ -1,0 +1,81 @@
+# Maintainer: NuLL Linux
+# Custom NuLL Kernel based on CachyOS (BORE + Clang ThinLTO + O3 + x86-64-v3 + Rust support)
+
+pkgbase=linux-null
+pkgname=("$pkgbase" "$pkgbase-headers")
+pkgver=6.12.6
+pkgrel=1
+arch=('x86_64')
+url="https://github.com/CachyOS/linux-cachyos"
+license=('GPL-2.0-only')
+makedepends=(
+  bc cpio gettext libelf pahole perl python tar xz zstd
+  clang llvm lld
+  rust rust-bindgen rust-src
+)
+options=('!strip' '!debug' '!lto')
+
+_major=${pkgver%.*}
+_cachy_tag="cachyos-${_major}"
+
+source=(
+  "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${pkgver}.tar.xz"
+  "cachyos-config::https://raw.githubusercontent.com/CachyOS/linux-cachyos/master/linux-cachyos/config"
+  "0001-cachyos-base-all.patch::https://raw.githubusercontent.com/CachyOS/kernel-patches/master/${_major}/all/0001-cachyos-base-all.patch"
+  "0001-bore-cachy.patch::https://raw.githubusercontent.com/CachyOS/kernel-patches/master/${_major}/sched/0001-bore-cachy.patch"
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+  cd "linux-${pkgver}"
+  cp "${srcdir}/cachyos-config" .config
+
+  for p in "${srcdir}"/*.patch; do
+    [ -f "$p" ] && patch -Np1 < "$p" || true
+  done
+
+  # Super-optimized NuLL flags: Clang ThinLTO + O3 + 1000Hz + x86-64-v3 + Rust-for-Linux
+  scripts/config --set-str CONFIG_LOCALVERSION "-null"
+  scripts/config --enable CONFIG_RUST
+  scripts/config --enable CONFIG_LTO_CLANG_THIN
+  scripts/config --enable CONFIG_SCHED_BORE
+  scripts/config --enable CONFIG_HZ_1000
+  scripts/config --enable CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE_O3
+  scripts/config --enable CONFIG_MODULE_COMPRESS_ZSTD
+  scripts/config --enable CONFIG_ZRAM
+  scripts/config --enable CONFIG_TCP_CONG_BBR
+  scripts/config --enable CONFIG_DEFAULT_BBR
+  make LLVM=1 olddefconfig
+}
+
+build() {
+  cd "linux-${pkgver}"
+  make LLVM=1 -j"$(nproc)" all
+}
+
+package_linux-null() {
+  pkgdesc="The NuLL Linux kernel (CachyOS BORE + Clang ThinLTO + O3 + Rust)"
+  depends=('coreutils' 'initramfs' 'kmod')
+  optdepends=('wireless-regdb: regulatory domain' 'linux-firmware: device firmware')
+  provides=('LINUX-ABI_VERSION=6.12' 'VIRTUALBOX-GUEST-MODULES' 'WIREGUARD-MODULE')
+
+  cd "linux-${pkgver}"
+  local modulesdir="${pkgdir}/usr/lib/modules/$(make -s LLVM=1 kernelrelease)"
+  install -Dm644 "$(make -s LLVM=1 image_name)" "${modulesdir}/vmlinuz"
+  echo "${pkgbase}" | install -Dm644 /dev/stdin "${modulesdir}/pkgbase"
+  make LLVM=1 INSTALL_MOD_PATH="${pkgdir}/usr" INSTALL_MOD_STRIP=1 modules_install
+  rm -f "${modulesdir}"/build
+}
+
+package_linux-null-headers() {
+  pkgdesc="Headers and scripts for building modules for the NuLL Linux kernel"
+  depends=('pahole')
+
+  cd "linux-${pkgver}"
+  local builddir="${pkgdir}/usr/lib/modules/$(make -s LLVM=1 kernelrelease)/build"
+  install -Dt "${builddir}" -m644 .config Makefile Module.symvers System.map vmlinux
+  install -Dt "${builddir}/kernel" -m644 kernel/Makefile
+  install -Dt "${builddir}/arch/x86" -m644 arch/x86/Makefile
+  cp -t "${builddir}" -a scripts include
+  cp -t "${builddir}/arch/x86" -a arch/x86/include
+}
