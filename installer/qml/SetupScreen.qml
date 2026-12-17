@@ -55,7 +55,7 @@ Item {
     property var extraUsers: []
     property var userListModel: []
 
-    property string selectedKernel: "linux"
+    property string selectedKernel: "linux-null"
     property string bootloader: "systemd-boot"
     property bool installBootSplash: true
 
@@ -92,7 +92,8 @@ Item {
     ]
 
     readonly property var kernelOptions: [
-        { title: "linux", subtitle: "Standard stable Arch Linux kernel", rightText: "Default" },
+        { title: "linux-null", subtitle: "NuLL modified CachyOS kernel (ThinLTO + v3 + Rust)", rightText: "Default" },
+        { title: "linux", subtitle: "Standard stable Arch Linux kernel", rightText: "Arch" },
         { title: "linux-cachyos", subtitle: "CachyOS BORE scheduler performance kernel", rightText: "CachyOS" },
         { title: "linux-zen", subtitle: "Tuned for desktop & gaming responsiveness", rightText: "Zen" },
         { title: "linux-lts", subtitle: "Long-term support kernel", rightText: "LTS" }

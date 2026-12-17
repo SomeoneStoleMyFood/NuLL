@@ -30,7 +30,7 @@ class InstallerBackend(QObject):
     @Slot("QVariantMap", result="QVariantMap")
     def buildInstallPlan(self, config):
         """Compute the minimal, slop-free package and systemd service plan for the target system."""
-        kernel = config.get("kernel", "linux")
+        kernel = config.get("kernel", "linux-null")
         fs = config.get("filesystem", "btrfs")
         bootloader = config.get("bootloader", "systemd-boot")
         desktop = config.get("desktop", "Pure TTY")
@@ -203,7 +203,7 @@ class InstallerBackend(QObject):
             hostname = config.get("hostname", "null-pc") or "null-pc"
             username = config.get("username", "user") or "user"
             password = config.get("password", "") or "null"
-            kernel = config.get("kernel", "linux")
+            kernel = config.get("kernel", "linux-null")
             bootloader = config.get("bootloader", "systemd-boot")
             boot_splash = bool(config.get("bootSplash", True))
             swap_gb = int(config.get("swapSizeGb", 0))
@@ -242,7 +242,10 @@ class InstallerBackend(QObject):
 
             self.installProgress.emit(0, total, 20, "pacstrap", "downloading packages...")
             self.installLog.emit(f":: Running pacstrap ({total} packages)...")
-            if kernel == "linux-cachyos":
+            install_null_kernel = (kernel == "linux-null")
+            if install_null_kernel:
+                packages = [p for p in packages if p != "linux-null"]
+            elif kernel == "linux-cachyos":
                 chk = subprocess.run(["pacman", "-Si", "linux-cachyos"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if chk.returncode != 0:
                     self.installLog.emit(":: Note: linux-cachyos repo not configured on ISO; using linux")
@@ -282,6 +285,37 @@ class InstallerBackend(QObject):
             ret = proc.wait()
             if ret != 0:
                 raise RuntimeError(f"pacstrap exited with code {ret}")
+
+            if install_null_kernel:
+                self.installProgress.emit(total - 1, total, 79, "linux-null", "fetching NuLL kernel...")
+                try:
+                    k_dir = Path("/tmp/null-kernel-dl")
+                    shutil.rmtree(k_dir, ignore_errors=True)
+                    k_dir.mkdir(parents=True, exist_ok=True)
+                    req = urllib.request.Request(
+                        "https://api.github.com/repos/SomeoneStoleMyFood/NuLL-Kernel/releases/latest",
+                        headers={"User-Agent": "NuLL-Installer/1.1", "Accept": "application/vnd.github+json"},
+                    )
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        rel = json.loads(resp.read().decode("utf-8"))
+                    pkg_files = []
+                    for asset in rel.get("assets", []):
+                        aname = asset.get("name", "")
+                        if aname.endswith(".pkg.tar.zst") and "-dbg" not in aname:
+                            dst = k_dir / aname
+                            self.installLog.emit(f":: Downloading {aname}...")
+                            areq = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "NuLL-Installer/1.1"})
+                            with urllib.request.urlopen(areq, timeout=120) as aresp:
+                                dst.write_bytes(aresp.read())
+                            pkg_files.append(str(dst))
+                    if not pkg_files:
+                        raise RuntimeError("No linux-null packages found in NuLL-Kernel release")
+                    self._exec(["pacstrap", "-U", "/mnt"] + pkg_files)
+                    shutil.rmtree(k_dir, ignore_errors=True)
+                except Exception as kexc:
+                    self.installLog.emit(f":: Warning: linux-null install failed ({kexc}); falling back to linux")
+                    self._exec(["pacstrap", "/mnt", "linux"])
+                    kernel = "linux"
 
             self.installProgress.emit(total - 1, total, 80, "system", "configuring NuLL...")
             fstab = subprocess.check_output(["genfstab", "-U", "/mnt"], text=True)
