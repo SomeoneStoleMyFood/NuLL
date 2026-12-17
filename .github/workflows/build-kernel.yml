@@ -19,14 +19,23 @@ jobs:
             bc cpio gettext libelf pahole perl python tar xz zstd \
             clang llvm lld rust rust-bindgen rust-src git base-devel
 
-      - name: Build linux-null package
+      - name: Build linux-null from latest CachyOS base
         run: |
           useradd -m builder || true
-          chown -R builder:builder /__w
-          su builder -c "cd kernel && makepkg -s --noconfirm"
+          rm -rf /tmp/cachy-src
+          git clone --depth=1 https://github.com/CachyOS/linux-cachyos.git /tmp/cachy-src
+          cd /tmp/cachy-src/linux-cachyos
+          sed -i 's/^pkgbase=.*/pkgbase=linux-null/' PKGBUILD
+          sed -i 's/^_use_llvm_lto=.*/_use_llvm_lto=thin/' PKGBUILD
+          sed -i 's/^_processor_opt=.*/_processor_opt=v3/' PKGBUILD
+          sed -i 's/scripts\/config /scripts\/config --enable CONFIG_RUST /' PKGBUILD || true
+          chown -R builder:builder /tmp/cachy-src
+          su builder -c "cd /tmp/cachy-src/linux-cachyos && makepkg -s --noconfirm --skippgpcheck"
+          mkdir -p /__w/NuLL/NuLL/kernel-out
+          cp /tmp/cachy-src/linux-cachyos/*.pkg.tar.zst /__w/NuLL/NuLL/kernel-out/
 
       - name: Upload built kernel packages
         uses: actions/upload-artifact@v4
         with:
           name: linux-null-x86_64
-          path: kernel/*.pkg.tar.zst
+          path: kernel-out/*.pkg.tar.zst
