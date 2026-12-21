@@ -66,9 +66,7 @@ Item {
             root.totalProgress = Math.min(1.0, (step + subPct / 100.0) / Math.max(1, total))
         }
         function onInstallLog(line) {
-            var nextLogs = root.logLines.slice(-80)
-            nextLogs.push(line)
-            root.logLines = nextLogs
+            logModel.append({ "lineText": line })
         }
         function onInstallError(msg) {
             root.errorMessage = msg
@@ -95,12 +93,11 @@ Item {
         currentGroup = installPlan.packages[0] || "base"
         currentSubPkg = "preparing..."
         hasError = false
-        logLines = [
-            ":: Initializing NuLL Installer for " + pcName + "...",
-            ":: Target disk: " + (configData.targetDisk || "/dev/nvme0n1") + " (" + (configData.filesystem || "btrfs") + ")",
-            ":: Kernel: " + (configData.kernel || "linux") + " | Desktop: " + (configData.desktop || "Pure TTY"),
-            ":: Total clean packages: " + totalSteps
-        ]
+        logModel.clear()
+        logModel.append({ "lineText": ":: Initializing NuLL Installer for " + pcName + "..." })
+        logModel.append({ "lineText": ":: Target disk: " + (configData.targetDisk || "/dev/nvme0n1") + " (" + (configData.filesystem || "btrfs") + ")" })
+        logModel.append({ "lineText": ":: Kernel: " + (configData.kernel || "linux") + " | Desktop: " + (configData.desktop || "Pure TTY") })
+        logModel.append({ "lineText": ":: Total clean packages: " + totalSteps })
 
         visible = true
         opacity = 0
@@ -290,6 +287,10 @@ Item {
                         }
                     }
 
+                    ListModel {
+                        id: logModel
+                    }
+
                     ListView {
                         id: logListView
                         anchors.top: termBar.bottom
@@ -298,13 +299,13 @@ Item {
                         anchors.bottom: parent.bottom
                         anchors.margins: 14 * root.uiScale
                         clip: true
-                        model: root.logLines
+                        model: logModel
                         onCountChanged: positionViewAtEnd()
 
                         delegate: Text {
                             width: logListView.width
                             wrapMode: Text.WrapAnywhere
-                            text: modelData
+                            text: lineText
                             color: root.accentColor
                             font.family: root.robotoMonoFont
                             font.pixelSize: Math.round(12 * root.uiScale)

@@ -34,7 +34,7 @@ Item {
     property int currentCategory: 0
     property int transitionDir: 1
     property string timezoneSearch: ""
-    property string timezone: "Asia/Qyzylorda"
+    property string timezone: "UTC"
     property string locale: "en_US.UTF-8"
     property string keymap: "us"
     property bool ntpEnabled: true
@@ -716,7 +716,7 @@ Item {
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
-                        maxVisibleHeight: 220 * root.uiScale
+                        maxVisibleHeight: Math.max(220 * root.uiScale, pagesContainer.height * 0.42)
                         modelDataList: root.diskList
                         selectedValue: root.targetDisk
                         onItemPicked: function(idx, item) {
@@ -940,7 +940,7 @@ Item {
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
-                        maxVisibleHeight: 295 * root.uiScale
+                        maxVisibleHeight: Math.max(295 * root.uiScale, pagesContainer.height - 40 * root.uiScale)
                         modelDataList: root.kernelOptions
                         selectedValue: root.selectedKernel
                         onItemPicked: function(idx, item) {
@@ -1002,57 +1002,67 @@ Item {
                 anchors.fill: parent
                 spacing: 32 * root.uiScale
 
-                Column {
+                Flickable {
                     width: (parent.width - parent.spacing) * 0.48
-                    spacing: 14 * root.uiScale
+                    height: parent.height
+                    contentWidth: width
+                    contentHeight: leftPkgCol.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
-                    Text {
-                        text: "Desktop / Window Manager"
-                        color: "#cac4d0"
-                        font.family: root.robotoMonoFont
-                        font.pixelSize: Math.round(15 * root.uiScale)
-                    }
-
-                    M3GroupedList {
-                        accentColor: root.accentColor
-                        cardColor: root.cardColor
-                        accentStrong: root.accentStrong
-                        accentContainer: root.accentContainer
-                        isLightTheme: root.isLightTheme
-                        bgMaskColor: root.bgColor
+                    Column {
+                        id: leftPkgCol
                         width: parent.width
-                        uiScale: root.uiScale
-                        monoFont: root.robotoMonoFont
-                        maxVisibleHeight: Math.max(180 * root.uiScale, pagesContainer.height * 0.46)
-                        modelDataList: root.desktopOptions
-                        selectedValue: root.selectedDesktop
-                        onItemPicked: function(idx, item) {
-                            root.selectedDesktop = item.title
+                        spacing: 14 * root.uiScale
+
+                        Text {
+                            text: "Desktop / Window Manager"
+                            color: "#cac4d0"
+                            font.family: root.robotoMonoFont
+                            font.pixelSize: Math.round(15 * root.uiScale)
                         }
-                    }
 
-                    Text {
-                        text: "Display Manager"
-                        color: "#cac4d0"
-                        font.family: root.robotoMonoFont
-                        font.pixelSize: Math.round(15 * root.uiScale)
-                    }
+                        M3GroupedList {
+                            accentColor: root.accentColor
+                            cardColor: root.cardColor
+                            accentStrong: root.accentStrong
+                            accentContainer: root.accentContainer
+                            isLightTheme: root.isLightTheme
+                            bgMaskColor: root.bgColor
+                            width: parent.width
+                            uiScale: root.uiScale
+                            monoFont: root.robotoMonoFont
+                            maxVisibleHeight: 600 * root.uiScale
+                            modelDataList: root.desktopOptions
+                            selectedValue: root.selectedDesktop
+                            onItemPicked: function(idx, item) {
+                                root.selectedDesktop = item.title
+                            }
+                        }
 
-                    M3GroupedList {
-                        accentColor: root.accentColor
-                        cardColor: root.cardColor
-                        accentStrong: root.accentStrong
-                        accentContainer: root.accentContainer
-                        isLightTheme: root.isLightTheme
-                        bgMaskColor: root.bgColor
-                        width: parent.width
-                        uiScale: root.uiScale
-                        monoFont: root.robotoMonoFont
-                        maxVisibleHeight: Math.max(140 * root.uiScale, pagesContainer.height * 0.36)
-                        modelDataList: root.dmOptions
-                        selectedValue: root.selectedDm
-                        onItemPicked: function(idx, item) {
-                            root.selectedDm = item.title
+                        Text {
+                            text: "Display Manager"
+                            color: "#cac4d0"
+                            font.family: root.robotoMonoFont
+                            font.pixelSize: Math.round(15 * root.uiScale)
+                        }
+
+                        M3GroupedList {
+                            accentColor: root.accentColor
+                            cardColor: root.cardColor
+                            accentStrong: root.accentStrong
+                            accentContainer: root.accentContainer
+                            isLightTheme: root.isLightTheme
+                            bgMaskColor: root.bgColor
+                            width: parent.width
+                            uiScale: root.uiScale
+                            monoFont: root.robotoMonoFont
+                            maxVisibleHeight: 520 * root.uiScale
+                            modelDataList: root.dmOptions
+                            selectedValue: root.selectedDm
+                            onItemPicked: function(idx, item) {
+                                root.selectedDm = item.title
+                            }
                         }
                     }
                 }
@@ -1087,7 +1097,7 @@ Item {
                         width: parent.width
                         uiScale: root.uiScale
                         monoFont: root.robotoMonoFont
-                        maxVisibleHeight: 215 * root.uiScale
+                        maxVisibleHeight: 260 * root.uiScale
                         modelDataList: root.aurOptions
                         selectedValue: root.aurHelper
                         onItemPicked: function(idx, item) {

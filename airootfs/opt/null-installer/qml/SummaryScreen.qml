@@ -112,7 +112,7 @@ Item {
             cardColor: root.cardColor
             bgMaskColor: root.bgColor
             modelDataList: [
-                { title: "Region & Locale", subtitle: (root.configData.timezone || "Asia/Qyzylorda") + " • " + (root.configData.locale || "en_US.UTF-8"), rightText: "Time" },
+                { title: "Region & Locale", subtitle: (root.configData.timezone || "UTC") + " • " + (root.configData.locale || "en_US.UTF-8"), rightText: "Time" },
                 { title: "Target Storage", subtitle: (root.configData.targetDisk || "/dev/nvme0n1") + " (" + (root.configData.filesystem || "btrfs") + ", Swap " + (root.configData.swapSizeGb || 8) + " GB)", rightText: "GPT" },
                 { title: "User & Hostname", subtitle: (root.configData.username || "root") + (root.configData.extraUsers && root.configData.extraUsers.length ? " + " + root.configData.extraUsers.length + " user(s)" : "") + " @ " + (root.configData.hostname || "null-pc"), rightText: "Users" },
                 { title: "Kernel & Bootloader", subtitle: (root.configData.kernel || "linux") + " • " + (root.configData.bootloader || "systemd-boot"), rightText: "Boot" },

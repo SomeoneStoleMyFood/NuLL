@@ -1,6 +1,8 @@
 import json
 import os
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -252,23 +254,55 @@ class InstallerBackend(QObject):
                     packages = ["linux" if p == "linux-cachyos" else p for p in packages]
                     kernel = "linux"
 
+            master_fd, slave_fd = pty.openpty()
             proc = subprocess.Popen(
                 ["pacstrap", "-K", "/mnt"] + packages,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
+                stdin=slave_fd,
+                stdout=slave_fd,
+                stderr=slave_fd,
+                close_fds=True,
             )
+            os.close(slave_fd)
             step = 0
             dl_count = 0
             install_count = 0
-            for line in proc.stdout:
-                line = line.rstrip()
-                if line:
-                    self.installLog.emit(line)
+            buf = ""
+            ansi_re = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+            last_cr_emit = 0.0
+            while True:
+                rlist, _, _ = select.select([master_fd], [], [], 0.25)
+                if not rlist:
+                    if proc.poll() is not None:
+                        break
+                    continue
+                try:
+                    chunk = os.read(master_fd, 4096)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                buf += chunk.decode("utf-8", errors="replace")
+                while "\n" in buf or "\r" in buf:
+                    idx_n = buf.find("\n")
+                    idx_r = buf.find("\r")
+                    if idx_n == -1 or (idx_r != -1 and idx_r < idx_n):
+                        sep_idx, is_cr = idx_r, True
+                    else:
+                        sep_idx, is_cr = idx_n, False
+                    raw_line = buf[:sep_idx]
+                    buf = buf[sep_idx + 1:]
+                    line = ansi_re.sub("", raw_line).strip()
+                    if not line:
+                        continue
+                    now = time.monotonic()
+                    if not is_cr or (now - last_cr_emit >= 0.6):
+                        self.installLog.emit(line)
+                        if is_cr:
+                            last_cr_emit = now
                     low = line.lower()
                     if "downloading " in low or "загрузка " in low or ".pkg.tar" in low:
                         dl_count += 1
-                        pct = min(48, 20 + int(28 * dl_count / max(1, total)))
+                        pct = min(48, 20 + int(28 * dl_count / max(1, total * 3)))
                         self.installProgress.emit(step, total, pct, "download", line[:48])
                     elif "checking keys" in low or "checking package integrity" in low:
                         self.installProgress.emit(step, total, 50, "verify", "verifying packages...")
@@ -282,6 +316,7 @@ class InstallerBackend(QObject):
                         self.installProgress.emit(total - 1, total, 74, "hooks", "running post-install hooks...")
                     elif "building image" in low or "creating zstd" in low or "generating module" in low:
                         self.installProgress.emit(total - 1, total, 78, "initramfs", line[:48])
+            os.close(master_fd)
             ret = proc.wait()
             if ret != 0:
                 raise RuntimeError(f"pacstrap exited with code {ret}")
@@ -574,7 +609,7 @@ class InstallerBackend(QObject):
                         if "/" in rel and not rel.startswith(("posix/", "right/", "Etc/")):
                             zones.append(rel)
         if not zones:
-            zones = ["Asia/Qyzylorda", "Asia/Almaty", "Europe/Moscow", "Europe/Kyiv", "Europe/Berlin", "America/New_York", "UTC"]
+            zones = ["UTC", "Europe/London", "Europe/Berlin", "Europe/Moscow", "America/New_York", "America/Los_Angeles", "Asia/Tokyo"]
         self.timezonesReady.emit(zones)
 
     def _fetch_networks(self):
